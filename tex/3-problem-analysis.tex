@@ -48,25 +48,26 @@ IoT.
 
 The thesis therefore asks four questions.
 \begin{description}
-    \item[RQ1 (establishment).] Compared with classical X25519, what do pure
+    \item[Establishment.] Compared with classical X25519, what do pure
     ML-KEM (512, 768, 1024) and hybrid X25519 + ML-KEM cost when an IKE SA is
     established? The cost covers messages and bytes on the wire, IP and IKE
     fragmentation, set-up time, and the CPU time and memory of the IKE
     daemon. Throughput and latency of the protected traffic are measured as
     a control.
-    \item[RQ2 (rekeying).] What does each rekeying procedure cost with these
+    \item[Rekeying.] What does each rekeying procedure cost with these
     configurations: a Child SA rekey with and without key exchange, an IKE SA
     rekey, and reauthentication?
-    \item[RQ3 (constraints).] How do constrained links and a resource-limited
+    \item[Constraints.] How do constrained links and a resource-limited
     initiator change these costs, and under which conditions does
     establishment fail? Constrained links here means delay, loss, a low rate,
     a small MTU, and middleboxes that drop IP fragments.
-    \item[RQ4 (guidance).] What configuration and migration guidance follows,
+    \item[Guidance.] What configuration and migration guidance follows,
     in general and for the telecom, IoT and financial-sector use cases?
 \end{description}
-RQ1 and RQ2 form the generic core of the thesis. RQ3 extends it to the
-constrained links and devices of IoT deployments. RQ4 is answered in
-Chapter~\ref{sec:reco}, from the results of the first three.
+The questions on establishment and rekeying form the generic core of the
+thesis. The question on constraints extends it to the constrained links and
+devices of IoT deployments. The question on guidance is answered in
+Chapter~\ref{sec:reco}, from the results of the other three.
 
 %---------------------------------------------------------------------------
 \subsection{Scope}
@@ -104,7 +105,6 @@ emulated network conditions. The following are out of scope:
     \item \textbf{Post-quantum preshared keys} (Section~\ref{sec:sota-ppk}).
     They need no new algorithm and add almost no bytes, so there is little to
     measure. Chapter~\ref{sec:reco} discusses them as a migration option.
-    % OPEN (supervisor meeting): confirm that PPKs stay out of the matrix.
     \item \textbf{Changes to the protocol or the implementation}, such as
     selective retransmission of fragments or composite keys over TCP
     (Section~\ref{sec:sota-impl}). The thesis measures what an operator can
@@ -112,8 +112,6 @@ emulated network conditions. The following are out of scope:
     \item \textbf{Energy consumption and real IoT hardware.} Energy cannot be
     measured meaningfully in virtual machines, and the resource-limited
     initiator is an emulation (Section~\ref{sec:analysis-vpn}).
-    % OPEN (supervisor meeting): a Raspberry Pi as a real ARM gateway, as an
-    % optional extension.
     \item \textbf{Production infrastructure.} All experiments run in an
     isolated lab.
 \end{itemize}
@@ -126,81 +124,81 @@ The research questions translate into requirements for the test bed.
 Functional requirements (Table~\ref{tab:req-functional}) state what it must be
 able to do. Non-functional requirements (Table~\ref{tab:req-nonfunctional})
 state the conditions under which its results can be trusted and reproduced.
-Chapter~\ref{sec:impl} refers to them by their identifiers.
+Chapter~\ref{sec:impl} refers back to them by their names.
 
-\begin{table}[!h] \centering
+\begin{table}[!ht] \centering
     \footnotesize
     \caption{Functional requirements for the test bed.}
     \label{tab:req-functional}
-    \begin{tabular}{| p{0.05\linewidth} | p{0.68\linewidth} | p{0.17\linewidth} |} \hline
-        ID & Requirement & Motivated by \\ \hline\hline
-        F1 & Negotiate every configuration of
+    \begin{tabular}{| p{0.7\linewidth} | >{\raggedright\arraybackslash}p{0.22\linewidth} |} \hline
+        Requirement & Motivated by \\ \hline\hline
+        \textbf{Configurations.} Negotiate every configuration of
              Section~\ref{sec:analysis-algorithms}: classical, pure ML-KEM in
              \texttt{IKE\_SA\_INIT}, and classical + ML-KEM as an additional
              key exchange (RFC~9242, RFC~9370).
-           & RQ1 \\ \hline
-        F2 & Fragment large encrypted messages at the IKE layer (RFC~7383),
-             and pass IP fragments by default, so that pure configurations can
-             be established on an unimpaired path.
-           & RQ1, RQ3 \\ \hline
-        F3 & Trigger each procedure of Table~\ref{tab:rtt} on demand: initial
-             establishment, Child SA rekey with and without key exchange,
-             IKE SA rekey, reauthentication.
-           & RQ2 \\ \hline
-        F4 & Carry traffic through the tunnel between networks behind the two
-             gateways (site to site).
-           & RQ1 control; financial use case \\ \hline
-        F5 & Impose network conditions between the peers, separately in each
-             direction: delay, rate limit, loss, a bottleneck MTU, and
-             dropping of all IP fragments.
-           & RQ3 \\ \hline
-        F6 & Limit the CPU and memory available to the IKE daemon of the
-             initiator.
-           & RQ3; IoT use case \\ \hline
-        F7 & Establish many IKE SAs towards one responder.
-           & RQ1; telecom and financial use cases \\ \hline
-        F8 & Record for every run: set-up time; timing of each exchange;
-             number of messages, bytes, IP fragments and IKE fragments; CPU
-             time and memory of the IKE daemon; for the control, throughput
-             and latency through the tunnel.
-           & RQ1--RQ3 \\ \hline
-        F9 & Check every run: the SA is established, the negotiated proposal
-             is the intended one, and the traffic is protected. Failed runs are
-             recorded and reported, because a failure is itself a result for
-             RQ3.
-           & RQ1--RQ3 \\ \hline
+           & establishment \\ \hline
+        \textbf{Fragmentation.} Fragment large encrypted messages at the IKE
+             layer (RFC~7383), and pass IP fragments by default, so that pure
+             configurations can be established on an unimpaired path.
+           & establishment, constraints \\ \hline
+        \textbf{Procedures on demand.} Trigger each procedure of
+             Table~\ref{tab:rtt}: initial establishment, Child SA rekey with
+             and without key exchange, IKE SA rekey, reauthentication.
+           & rekeying \\ \hline
+        \textbf{Site-to-site traffic.} Carry traffic through the tunnel
+             between networks behind the two gateways.
+           & establishment (control); financial use case \\ \hline
+        \textbf{Network conditions.} Impose network conditions between the
+             peers, separately in each direction: delay, rate limit, loss,
+             a bottleneck MTU, and dropping of all IP fragments.
+           & constraints \\ \hline
+        \textbf{Resource limits.} Limit the CPU and memory available to the
+             IKE daemon of the initiator.
+           & constraints; IoT use case \\ \hline
+        \textbf{Scale.} Establish many IKE SAs towards one responder.
+           & establishment; telecom and financial use cases \\ \hline
+        \textbf{Recording.} Record for every run: set-up time; timing of
+             each exchange; number of messages, bytes, IP fragments and IKE
+             fragments; CPU time and memory of the IKE daemon; for the
+             control, throughput and latency through the tunnel.
+           & establishment, rekeying, constraints \\ \hline
+        \textbf{Run checks.} Check every run: the SA is established, the
+             negotiated proposal is the intended one, and the traffic is
+             protected. Failed runs are recorded and reported, because
+             a failure under constraints is itself a result.
+           & establishment, rekeying, constraints \\ \hline
     \end{tabular}
 \end{table}
 
-\begin{table}[!h] \centering
+\begin{table}[!ht] \centering
     \footnotesize
     \caption{Non-functional requirements for the test bed.}
     \label{tab:req-nonfunctional}
-    \begin{tabular}{| p{0.05\linewidth} | p{0.68\linewidth} | p{0.17\linewidth} |} \hline
-        ID & Requirement & Motivated by \\ \hline\hline
-        N1 & \textbf{One variable.} Only the key exchange differs between
+    \begin{tabular}{| p{0.7\linewidth} | >{\raggedright\arraybackslash}p{0.22\linewidth} |} \hline
+        Requirement & Motivated by \\ \hline\hline
+        \textbf{One variable.} Only the key exchange differs between
              configurations. The implementation, its binaries,
              authentication, ciphers, lifetimes and network conditions stay
              the same.
-           & RQ1--RQ3 \\ \hline
-        N2 & \textbf{Deployable software.} The implementation is used
+           & establishment, rekeying, constraints \\ \hline
+        \textbf{Deployable software.} The implementation is used
              unmodified, at a pinned and verified released version.
            & scope; transfer of results \\ \hline
-        N3 & \textbf{Reproducibility.} The whole test bed is created by
+        \textbf{Reproducibility.} The whole test bed is created by
              scripts kept under version control, all configurations are
              generated from one matrix, and raw data is never overwritten.
-           & Appendix~A \\ \hline
-        N4 & \textbf{Measurement validity.} Network timings come from one
+           & Appendix~\ref{app:config} \\ \hline
+        \textbf{Measurement validity.} Network timings come from one
              clock at one point on the path. Impairment is applied on a node
              that is not measured. No other load runs during measurements.
              Each measured cell is repeated often enough to report
              distributions.
-           & RQ1--RQ3 \\ \hline
-        N5 & \textbf{Inspectability.} In the lab, the encrypted exchanges
+           & establishment, rekeying, constraints \\ \hline
+        \textbf{Inspectability.} In the lab, the encrypted exchanges
              (\texttt{IKE\_INTERMEDIATE}, \texttt{IKE\_AUTH}, ESP) can be
              decrypted to verify what was actually exchanged.
-           & F9 \\ \hline
-        N6 & \textbf{Feasibility and confidentiality.} The test bed runs on
+           & run checks \\ \hline
+        \textbf{Feasibility and confidentiality.} The test bed runs on
              a single laptop at no cost, uses public information only and
              never touches production systems.
            & scope \\ \hline
@@ -212,7 +210,7 @@ Chapter~\ref{sec:impl} refers to them by their identifiers.
 \label{sec:analysis-vpn}
 
 \paragraph{Criteria for the implementation.}
-From requirements F1--F9 and N1--N2, the IKEv2 implementation must:
+From these requirements, the IKEv2 implementation must:
 \begin{enumerate}
     \item support all three ML-KEM parameter sets, both in
     \texttt{IKE\_SA\_INIT} and as an additional key exchange;
@@ -241,8 +239,8 @@ cannot run the ML-KEM-512 and ML-KEM-1024 configurations. strongSwan has met
 criteria~1 and~2 since version~6.0~\cite{strongswan}. It also offers the VICI
 control interface for criterion~4 and a \texttt{save-keys} plugin that writes
 the IKE and ESP session keys in a format that Wireshark can read, for
-criterion~5. Its \texttt{load-tester} plugin can open many IKE SAs for
-requirement~F7. The thesis therefore uses strongSwan. It is built from an
+criterion~5. Its \texttt{load-tester} plugin can open many IKE SAs towards
+one responder. The thesis therefore uses strongSwan. It is built from an
 unmodified release, using strongSwan's own ML-KEM implementation, whereas
 several studies in Table~\ref{tab:relwork} added liboqs or modified the
 daemon~\cite{bae2023,twardokus2025,he2025,rahul2026}.
@@ -253,11 +251,10 @@ The test bed consists of virtual machines on a single laptop, as agreed with
 the supervisor. Each gateway runs in its own virtual machine with its own
 kernel and IPsec stack, as it would on a real device. Its CPU and memory can be
 limited and measured separately. A third virtual machine routes all traffic
-between the gateways. It applies the network conditions of requirement~F5 and
-captures every packet with a single clock (N4), so neither the impairment nor
-the capture loads a measured host. The whole set-up is created by scripts, so
-it can be rebuilt from scratch (N3), and it needs no hardware beyond the
-laptop (N6).
+between the gateways. It applies the network conditions and captures every
+packet with a single clock, so neither the impairment nor the capture loads
+a measured host. The whole set-up is created by scripts, so it can be rebuilt
+from scratch, and it needs no hardware beyond the laptop.
 
 The choice has consequences that limit how the results can be interpreted.
 The laptop is an Apple M3 Pro with performance and efficiency cores, and
@@ -266,7 +263,7 @@ and CPU figures are therefore those of this host, not of a gateway appliance,
 and the comparison between configurations matters more than the absolute
 values. The virtual machines run arm64 Linux, the same instruction set as
 many IoT gateways, but not their performance class. The resource-limited
-initiator of requirement~F6 is emulated with control-group limits, which
+initiator is emulated with control-group limits, which
 throttle the daemon in bursts rather than slowing every instruction. Energy
 cannot be measured. Chapter~\ref{sec:method} describes how these effects are
 controlled, and Chapter~\ref{sec:results} discusses them as threats to
@@ -277,7 +274,7 @@ validity.
 \label{sec:analysis-algorithms}
 
 Table~\ref{tab:configs} lists the configurations. They differ only in the key
-exchange (N1).
+exchange.
 
 \paragraph{Classical baseline.}
 The baseline C1 uses X25519. It is the smallest and fastest classical method
@@ -293,8 +290,8 @@ allows this without reservation only for ML-KEM-512. It advises against
 ML-KEM-768 and ML-KEM-1024 there when the path MTU is unknown or small,
 because \texttt{IKE\_SA\_INIT} cannot be fragmented at the IKE
 layer~\cite{ikev2mlkem}. The thesis includes all three parameter sets on
-purpose: what happens when this advice is not followed is part of what RQ1
-and RQ3 measure.
+purpose: what happens when this advice is not followed, on an unimpaired path
+and on constrained ones, is part of what the thesis measures.
 
 \paragraph{Hybrid.}
 H512, H768 and H1024 keep X25519 in \texttt{IKE\_SA\_INIT} and add ML-KEM as
@@ -308,10 +305,8 @@ strength (Section~\ref{sec:sota-quantum}). Pairs matched in classical
 strength, such as P-384 + ML-KEM-1024, are a possible second axis if time
 allows. H768 is the main configuration, because NIST recommends ML-KEM-768 as
 the default parameter set~\cite[Section~8]{fips203}.
-% OPEN (supervisor meeting): the supervisor asked for "DH + ML-KEM"; confirm
-% X25519 as the classical component (alternatives: P-256, P-384, MODP-3072).
 
-\begin{table}[!h] \centering
+\begin{table}[!ht] \centering
     \footnotesize
     \caption{Configurations compared in the thesis. ``Init.'' and ``Resp.''
     give the key-exchange data in bytes sent by the initiator and the
@@ -354,34 +349,34 @@ The theory of Chapter~\ref{sec:sota} predicts the following effects. They are
 stated before any measurement, so that the results in
 Chapter~\ref{sec:results} can confirm or refute them.
 \begin{description}
-    \item[H1 (RQ1, messages and bytes).] The IKE messages grow by the
+    \item[Establishment: messages and bytes.] The IKE messages grow by the
     key-exchange data of Table~\ref{tab:configs}. Pure configurations keep
     two exchanges but enlarge \texttt{IKE\_SA\_INIT}. Hybrids leave
     \texttt{IKE\_SA\_INIT} almost unchanged and add one
     \texttt{IKE\_INTERMEDIATE} exchange. \texttt{IKE\_AUTH} is the same in
     every configuration.
-    \item[H2 (RQ1, size limits).] Headers and the other payloads add a few
+    \item[Establishment: size limits.] Headers and the other payloads add a few
     hundred bytes to the KE payload. The \texttt{IKE\_SA\_INIT} messages of
     P1024 therefore exceed a 1500-byte MTU and must be fragmented at the IP
     layer. Those of P768 fit into 1500 bytes but not into 1280, and those of
     P512 fit into both. Hybrid messages larger than the IKE fragment size are
     split by RFC~7383 instead.
-    \item[H3 (RQ1, time and CPU).] On an unimpaired path, set-up time is
+    \item[Establishment: time and CPU.] On an unimpaired path, set-up time is
     dominated by round trips and fixed processing rather than by ML-KEM
     computation. Hybrids, with one more round trip, therefore take longer than
     pure configurations with the same parameter set. The CPU time per
     handshake grows only moderately. Throughput and latency of ESP do not
     change, because the data plane does not depend on the key exchange.
-    \item[H4 (RQ2).] A Child SA rekey without key exchange costs the same in
+    \item[Rekeying.] A Child SA rekey without key exchange costs the same in
     every configuration and serves as a control. Procedures with a key
     exchange behave like the initial establishment. A hybrid adds one
     \texttt{IKE\_FOLLOWUP\_KE} round trip (Table~\ref{tab:rtt}). A pure
     configuration adds no round trip, and because \texttt{CREATE\_CHILD\_SA}
     is encrypted, its larger messages can be fragmented at the IKE layer.
     Reauthentication costs about as much as the initial establishment.
-    \item[H5 (RQ3).] Delay amplifies the extra round trip of hybrids. Loss
+    \item[Constrained links.] Delay amplifies the extra round trip of hybrids. Loss
     amplifies the number of packets per message, because IKEv2 retransmits
-    whole messages (Section~\ref{sec:sota-impl}). On a path that drops IP
+    whole messages (Section~\ref{sec:sota-frag}). On a path that drops IP
     fragments, every configuration whose \texttt{IKE\_SA\_INIT} needs IP
     fragmentation fails to establish~\cite{rfc7383}. Hybrids, which carry
     ML-KEM in messages that can be fragmented at the IKE layer, still succeed.
