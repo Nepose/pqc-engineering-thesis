@@ -2,22 +2,50 @@
 \section{Recommendations for migrating IPsec VPNs to post-quantum cryptography}
 \label{sec:reco}
 
-% CONFIDENTIALITY: this chapter is public. It is based only on the lab results
-% of this thesis and on public regulation. No information about the employer
-% (audit findings, architecture, vendors, inventory) goes here unless approved
-% in writing. The mapping onto the bank's environment is a separate internal
-% document.
-
 \placeholder{Recommendations for operators of IPsec VPNs in regulated financial
 institutions and IoT deployments, derived from the results in
 Section~\ref{sec:results}.}
 
 \subsection{Regulatory and organisational context}
 \label{sec:reco-context}
-\placeholder{Obligations under the Act on the National Cybersecurity System
-(UKSC) relevant to cryptography and risk management of essential services in the
-banking sector; relation to NIS2 and DORA; EU PQC roadmap milestones
-(see Section~\ref{sec:sota-regulatory}).}
+Directive (EU) 2022/2555 (NIS2)~\cite{nis2} sets cybersecurity obligations
+for essential and important entities in sectors that include banking and
+financial market infrastructures. Member states had to transpose it by
+17~October~2024. Article~21(2)(h) lists policies and procedures regarding the
+use of cryptography among the required risk-management measures, but NIS2 does
+not name algorithms. Under Article~4, a sector-specific Union act with at least
+equivalent requirements applies instead. Regulation (EU) 2022/2554
+(DORA)~\cite{dora}, applicable since 17~January~2025, is such an act for
+financial entities (Article~1(2)). Its regulatory technical standards on ICT
+risk management~\cite{dorarts} require a policy on encryption and cryptographic
+controls that covers data in transit and network connections and provides for
+updating the cryptographic technology \emph{on the basis of developments in
+cryptanalysis} (Article~6(4)). Neither act mentions quantum computing
+explicitly, but this obligation applies directly to the quantum threat
+(Section~\ref{sec:sota-quantum}).
+
+In Poland, NIS2 is transposed by amending the Act of 5~July~2018 on the
+National Cybersecurity System (UKSC)~\cite{uksc}. The amending act of
+23~January~2026~\cite{uksc2026} was published on 2~March~2026 and entered
+into force one month later. For key and important entities (in NIS2 terms, essential and important
+entities) in the banking and
+financial market infrastructure sectors, the new Article~8i reflects the
+precedence of DORA: the provisions on the information security management
+system and on reporting serious incidents do not apply to them, apart from an
+explicitly listed set of provisions. For a bank, the technical requirements on
+cryptography therefore come primarily from DORA and its standards.
+% TODO: have the description of art. 8i checked by someone with legal
+% background; keep it descriptive.
+
+None of these acts sets a date for post-quantum migration. The EU coordinated
+implementation roadmap~\cite{euPqcRoadmap}, published in June 2025, asks member
+states to define national roadmaps by the end of 2026, to migrate high-risk use
+cases by the end of 2030 and to complete the transition by 2035. BSI aligns its
+guideline with this horizon~\cite{bsiTr02102}. In the United States, NIST IR~8547
+deprecates quantum-vulnerable public-key algorithms after 2030 and disallows
+them after 2035~\cite{nistir8547}. Because VPN key exchange is exposed to HNDL,
+VPNs that carry long-lived confidential data are natural candidates for the
+high-risk category.
 
 \subsection{Cryptographic inventory and prioritisation}
 \label{sec:reco-inventory}
