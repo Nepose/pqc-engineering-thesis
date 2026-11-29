@@ -28,3 +28,7 @@ test/**/*.pdf
 # Lab: raw measurement data (see results/README.md) and key material
 /results/raw/
 *.pem
+
+# Default output folders of scripts/check-thesis.sh and scripts/make-diff.sh
+/build-ci/
+/build-diff/

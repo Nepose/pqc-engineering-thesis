@@ -1,0 +1,21 @@
+# ChkTeX configuration, read by scripts/check-thesis.sh (chktex -l .chktexrc).
+#
+# Rules switched off because they only produce false positives in this thesis:
+#   1  command terminated with space  (\LaTeX, \eg-style macros before text)
+#   13 intersentence spacing          (abbreviations such as "e.g." and "i.e.")
+#   24 space before \label            (\caption or \paragraph, newline, \label)
+#   44 vertical rules in tables       (the template's tables use |)
+CmdLine
+{
+    -n 1
+    -n 13
+    -n 24
+    -n 44
+}
+
+# \placeholder produces text but no space problems; listing it as Silent
+# only stops rule 1 (command terminated with space) after it.
+Silent
+{
+    \placeholder
+}

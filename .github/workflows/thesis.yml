@@ -1,0 +1,121 @@
+# Thesis CI: check the sources, build the PDF from a clean checkout, publish a
+# review packet. Replaces the inherited template workflow (main.yml).
+#
+# Draft mode (default): only hard errors fail the run. Submission mode (tag
+# "submission-*" or manual run with mode=submission): unfinished-work gates fail too.
+# Review round: tag "review-N" builds main.pdf + a latexdiff PDF against the
+# previous review tag and keeps them as a workflow artifact for 90 days.
+#
+# The workflow never pushes to the repository (permissions: contents: read).
+name: thesis
+
+on:
+  push:
+    branches: [master, lab-testbed]
+    tags: ['review-*', 'submission-*']
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'draft or submission'
+        type: choice
+        options: [draft, submission]
+        default: draft
+      diff_ref:
+        description: 'Optional tag/commit: also build a latexdiff PDF against it'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: thesis-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container:
+      # TeX Live 2026 "full" scheme, pinned by digest (moving tag: latest).
+      # Update the digest on purpose, e.g. once per semester; after TL2026 is frozen
+      # (spring 2027) switch to texlive/texlive:TL2026-historic.
+      image: texlive/texlive@sha256:b20c42c2a5b1be892c26e6d3b896e9aa20350528ddd0d4444d23e5925ea1545d
+    env:
+      MODE: ${{ (startsWith(github.ref, 'refs/tags/submission-') && 'submission') || inputs.mode || 'draft' }}
+      # Public repo: the list of forbidden terms lives in a repository secret.
+      # Not available to pull requests from forks (the check then reports "skipped").
+      FORBIDDEN_PATTERNS: ${{ secrets.FORBIDDEN_PATTERNS }}
+    steps:
+      - name: Ensure git is present
+        run: command -v git >/dev/null || (apt-get update && apt-get install -y --no-install-recommends git)
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0          # tags (review rounds) and history (commit-message check)
+
+      - name: Allow git in the container workspace
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Check and build
+        id: check
+        run: |
+          scripts/check-thesis.sh --mode "$MODE" --out "$RUNNER_TEMP/out"
+        # a failing gate must still upload the report and the logs
+        continue-on-error: true
+
+      - name: Job summary
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/out/report.md" ] && cat "$RUNNER_TEMP/out/report.md" >> "$GITHUB_STEP_SUMMARY" \
+            || echo "No report produced (script crashed before writing it)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Find the previous review round
+        id: prev
+        if: always()
+        env:
+          DIFF_REF: ${{ inputs.diff_ref }}
+        run: |
+          ref="$DIFF_REF"
+          if [ -z "$ref" ] && [ "$GITHUB_REF_TYPE" = tag ]; then
+            case "$GITHUB_REF_NAME" in
+              review-*) ref="$(git tag --list 'review-*' --sort=-version:refname | grep -vx "$GITHUB_REF_NAME" | head -1)" ;;
+            esac
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Build the change-marked PDF (latexdiff)
+        if: always() && steps.prev.outputs.ref != ''
+        env:
+          PREV: ${{ steps.prev.outputs.ref }}
+        run: scripts/make-diff.sh "$PREV" --out "$RUNNER_TEMP/diff"
+        continue-on-error: true    # latexdiff is best effort
+
+      - name: Collect the review packet
+        if: always()
+        env:
+          PREV: ${{ steps.prev.outputs.ref }}
+        run: |
+          mkdir -p packet
+          cp "$RUNNER_TEMP/out/main.pdf" packet/ 2>/dev/null || true
+          cp "$RUNNER_TEMP/out/report.md" packet/ 2>/dev/null || true
+          cp "$RUNNER_TEMP/diff/diff.pdf" "packet/changes-since-$PREV.pdf" 2>/dev/null || true
+          cp "$RUNNER_TEMP/out/build/main.log" "$RUNNER_TEMP/out/build/main.blg" packet/ 2>/dev/null || true
+          ( cd packet && sha256sum *.pdf > SHA256SUMS 2>/dev/null || true )
+
+      - name: Upload the review packet
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: thesis-${{ github.run_number }}
+          path: packet/
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: Fail the run if a gate failed
+        if: steps.check.outcome == 'failure'
+        run: |
+          echo "At least one gate at FAIL level failed; see the job summary."
+          exit 1
