@@ -4,15 +4,17 @@
 
 \subsection{Metrics}
 \label{sec:method-metrics}
-\placeholder{E.g.\ SA establishment time, number and size of IKE messages and
-fragments, CPU and memory cost, energy per handshake on the IoT gateway,
-ESP throughput (control).}
+\placeholder{SA establishment time and time per exchange, number and size of
+IKE messages, IP and IKE fragments, CPU time and memory of the IKE daemon;
+ESP throughput and latency as a control.}
 
 \subsection{Test scenarios}
 \label{sec:method-scenarios}
 \placeholder{Initial IKE SA establishment, Child SA rekey with/without key exchange,
-IKE SA rekey, reauthentication; network profiles: LAN baseline and emulated
-IoT links resembling LTE-M or NB-IoT (latency, bandwidth, loss, reduced MTU).}
+IKE SA rekey, reauthentication, many SAs towards one responder; network
+profiles: LAN baseline, emulated IoT links resembling LTE-M or NB-IoT (delay,
+rate, loss), a 1280-byte bottleneck MTU and a fragment-dropping path;
+a resource-limited initiator.}
 
 \subsection{Measurement tools and automation}
 \label{sec:method-tools}
