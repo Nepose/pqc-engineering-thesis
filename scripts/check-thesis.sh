@@ -182,6 +182,8 @@ if [ -s "$PATFILE" ]; then
   if [ -f "$OUT/main.pdf" ] && command -v pdftotext >/dev/null 2>&1; then
     NP="$(pdftotext "$OUT/main.pdf" - 2>/dev/null | grep -ciE -f "$PATFILE" || true)"
     gate "Forbidden content in PDF text" "$NP" FAIL FAIL "lines matching in main.pdf"
+  else
+    info "Forbidden content in PDF text" "n/a" "no PDF or pdftotext not installed"
   fi
 else
   # No patterns available (fork PR without secrets, or local without file)

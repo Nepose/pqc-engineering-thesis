@@ -3,8 +3,8 @@
 # Builds DIR/diff.pdf: the thesis with changes since OLD_REF (a tag or commit)
 # marked up by latexdiff (additions blue, deletions red strike-through).
 # Best effort: latexdiff can emit invalid TeX when a whole section is deleted or
-# a macro argument spans paragraphs; the PDF is still produced (nonstopmode) but
-# may have local glitches. Tested: 2 recoverable errors on a 4-commit diff.
+# a macro argument spans paragraphs. latexmk -f keeps going after such recoverable
+# errors, so biber still runs and citations resolve; the PDF may have local glitches.
 # The supervisor reads this instead of the whole text. Writes nothing into the repo.
 set -u
 OLD="${1:-}"; [ -n "$OLD" ] || { echo "usage: $0 OLD_REF [--out DIR] [--repo DIR]" >&2; exit 2; }
@@ -29,6 +29,6 @@ else
   ( cd "$OUT/new" && latexdiff --type=UNDERLINE --exclude-textcmd="texttt,textbf,emph,textit,placeholder,footnote,caption,section,subsection,subsubsection" \
       ../old/main-flat.tex main-flat.tex > diff.tex )
 fi
-( cd "$OUT/new" && latexmk -pdf -interaction=nonstopmode -file-line-error -outdir="$OUT/build" diff.tex \
+( cd "$OUT/new" && latexmk -f -pdf -interaction=nonstopmode -file-line-error -outdir="$OUT/build" diff.tex \
     > "$OUT/build/latexmk.out" 2>&1 ) || echo "diff build had errors (see build/latexmk.out); a partial PDF may exist" >&2
 [ -f "$OUT/build/diff.pdf" ] && cp "$OUT/build/diff.pdf" "$OUT/diff.pdf" && echo "wrote $OUT/diff.pdf"
