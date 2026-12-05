@@ -1,0 +1,60 @@
+tunnel check c1 (x25519), profile lan, 2026-12-05T18:11:01Z
+scripts: commit b8718d9
+daemon:  strongSwan swanctl 6.1.0
+system:  ini  kernel 6.8.0-142-generic, libc6 2.39-0ubuntu8.9, libssl3t64 3.0.13-0ubuntu3.16
+         resp kernel 6.8.0-142-generic, libc6 2.39-0ubuntu8.9, libssl3t64 3.0.13-0ubuntu3.16
+         wan  kernel 6.8.0-142-generic, iproute2 6.1.0-1ubuntu6.4, tcpdump 4.99.4-3ubuntu4.24.04.1, tshark 4.2.2-1.1build3
+raw:     results/raw/tunnel/c1-20261205T181101Z
+
+== 1 up
+  c1: #1, ESTABLISHED, IKEv2, 69eb47779828a6c6_i* d6055f4f0da7828c_r
+    local  'ini.pqc.lab' @ 10.10.1.100[4500]
+    remote 'resp.pqc.lab' @ 10.10.2.100[4500]
+    AES_GCM_16-256/PRF_HMAC_SHA2_384/CURVE_25519
+    established 1s ago
+    c1-lan: #1, reqid 1, INSTALLED, TUNNEL, ESP:AES_GCM_16-256
+      installed 1s ago
+      in  c5798512,      0 bytes,     0 packets
+      out cb595faa,      0 bytes,     0 packets
+      local  172.16.1.0/24
+      remote 172.16.2.0/24
+PASS  CHILD_SA installed; swanctl --initiate returned after 17 ms
+== 2 proposal
+PASS  IKE proposal AES_GCM_16-256/PRF_HMAC_SHA2_384/CURVE_25519
+== 3 traffic
+PASS  172.16.1.10 -> 172.16.2.10: 5/5 replies
+== 4 esp
+PASS  10 ESP packets on pqc-wan, 0 plaintext LAN packets
+== 5 iperf3 (not captured)
+PASS  TCP through the tunnel: 3722 Mbits/sec
+
+== on the wire: pqc-left, the initiator's side of pqc-wan, decrypted with the session keys
+frame    t [ms] from  IP B IP frag   IKE message              IKE frg payloads                   KE data
+    1       0.0 ini    260           IKE_SA_INIT #0 req               SA KE No Nx5               x25519 32 B
+    2       2.8 resp   293           IKE_SA_INIT #0 resp              SA KE No CERTREQ Nx6       x25519 32 B
+    3       6.3 ini    816           IKE_AUTH #1 req                  IDi CERT CERTREQ IDr AUTH SA TSi TSr Nx7 
+    4      10.8 resp   745           IKE_AUTH #1 resp                 IDr CERT AUTH SA TSi TSr Nx3 
+    5     194.1 ini    140           ESP                              172.16.1.10 > 172.16.2.10 ICMP 
+    6     194.8 resp   140           ESP                              172.16.2.10 > 172.16.1.10 ICMP 
+    7     404.7 ini    140           ESP                              172.16.1.10 > 172.16.2.10 ICMP 
+    8     405.1 resp   140           ESP                              172.16.2.10 > 172.16.1.10 ICMP 
+    9     613.3 ini    140           ESP                              172.16.1.10 > 172.16.2.10 ICMP 
+   10     614.0 resp   140           ESP                              172.16.2.10 > 172.16.1.10 ICMP 
+   11     821.3 ini    140           ESP                              172.16.1.10 > 172.16.2.10 ICMP 
+   12     821.6 resp   140           ESP                              172.16.2.10 > 172.16.1.10 ICMP 
+   13    1024.6 ini    140           ESP                              172.16.1.10 > 172.16.2.10 ICMP 
+   14    1025.1 resp   140           ESP                              172.16.2.10 > 172.16.1.10 ICMP 
+
+IKE message (exchange MID)   frames IP frags IKE frags   bytes  payloads                   KE data
+IKE_SA_INIT 0 req                 1        -         -     260  SA KE No Nx5               x25519 32 B
+IKE_SA_INIT 0 resp                1        -         -     293  SA KE No CERTREQ Nx6       x25519 32 B
+IKE_AUTH 1 req                    1        -         -     816  IDi CERT CERTREQ IDr AUTH SA TSi TSr Nx7 
+IKE_AUTH 1 resp                   1        -         -     745  IDr CERT AUTH SA TSi TSr Nx3 
+total IKE                         4                       2114                             
+handshake on the wire (first IKE_SA_INIT request to IKE_AUTH response): 10.8 ms
+ESP frames: 5 from ini, 5 from resp
+
+== pqc-right, the responder's side: 14 frames, 0 of them IP fragments
+
+RESULT: all checks passed
+report: results/tunnel/c1-20261205T181101Z.txt
