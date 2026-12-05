@@ -4,7 +4,63 @@
 
 \subsection{Test environment architecture}
 \label{sec:impl-env}
-\placeholder{Topology diagram: initiator, router with network emulation and capture, responder, and the networks behind the gateways; host and virtual machine specifications; OS and software versions.}
+\placeholder{Text around Figure~\ref{fig:lab-topology}; host and virtual machine specifications; OS and software versions.}
+
+\begin{figure}[!ht]
+    \centering
+    \begin{tikzpicture}[>=stealth, font=\footnotesize, x=1cm, y=1cm,
+        vm/.style={draw, thick, rounded corners=2pt},
+        part/.style={draw, fill=white, align=center, inner sep=3pt, minimum width=3.3cm, font=\scriptsize}]
+        % host
+        \draw[dashed, rounded corners=4pt] (-0.2,-1.55) rectangle (14.8,5.25);
+        \node[anchor=south west, align=left, font=\scriptsize] at (-0.1,-1.5)
+            {Host: one laptop (macOS), Lima with Apple Virtualization.framework; all VMs Ubuntu~24.04 arm64};
+        % tunnel
+        \fill[black!10] (0.3,4.35) rectangle (14.3,4.95);
+        \draw[<->, thick] (0.3,4.65) -- (14.3,4.65);
+        \node[fill=black!10, font=\scriptsize] at (7.3,4.65)
+            {IPsec tunnel (ESP): 172.16.1.0/24 $\leftrightarrow$ 172.16.2.0/24, keys from IKEv2};
+        % pqc-ini
+        \draw[vm] (0,0) rectangle (3.7,4);
+        \node[font=\bfseries\small] at (1.85,3.65) {pqc-ini};
+        \node[font=\scriptsize] at (1.85,3.3) {initiator gateway};
+        \node[part] (ini-ike) at (1.85,2.45) {strongSwan 6.1.0 (charon)\\IKEv2 initiator, kernel ESP};
+        \node[part, fill=black!10] (ini-ns) at (1.85,0.75) {namespace \texttt{lan}\\host 172.16.1.10};
+        \draw (ini-ns) -- node[right, font=\scriptsize, align=left] {veth\\gw 172.16.1.1} (ini-ike);
+        % pqc-wan
+        \draw[vm] (5.3,0) rectangle (9.3,4);
+        \node[font=\bfseries\small] at (7.3,3.65) {pqc-wan};
+        \node[font=\scriptsize] at (7.3,3.3) {router, measured path};
+        \node[part, minimum width=3.6cm, align=left] at (7.3,1.6) {%
+            \textbf{network profiles}\\
+            \texttt{tc netem}: delay, rate, loss\\
+            MTU 1280\\
+            \texttt{nftables}: drop IP fragments\\[3pt]
+            \textbf{capture}\\
+            \texttt{tcpdump} on both sides,\\one clock for all timings};
+        % pqc-resp
+        \draw[vm] (10.9,0) rectangle (14.6,4);
+        \node[font=\bfseries\small] at (12.75,3.65) {pqc-resp};
+        \node[font=\scriptsize] at (12.75,3.3) {responder gateway};
+        \node[part] (resp-ike) at (12.75,2.45) {strongSwan 6.1.0 (charon)\\IKEv2 responder, kernel ESP};
+        \node[part, fill=black!10] (resp-ns) at (12.75,0.75) {namespace \texttt{lan}\\host 172.16.2.10};
+        \draw (resp-ns) -- node[right, font=\scriptsize, align=left] {veth\\gw 172.16.2.1} (resp-ike);
+        % networks
+        \draw[thick] (3.7,2.45) -- (5.3,2.45);
+        \node[above, font=\scriptsize, align=center] at (4.5,2.45) {pqc-left\\10.10.1.0/24};
+        \node[below right, font=\scriptsize, inner sep=1pt] at (3.7,2.4) {.100};
+        \node[below left, font=\scriptsize, inner sep=1pt] at (5.3,2.4) {.200};
+        \draw[thick] (9.3,2.45) -- (10.9,2.45);
+        \node[above, font=\scriptsize, align=center] at (10.1,2.45) {pqc-right\\10.10.2.0/24};
+        \node[below right, font=\scriptsize, inner sep=1pt] at (9.3,2.4) {.200};
+        \node[below left, font=\scriptsize, inner sep=1pt] at (10.9,2.4) {.100};
+        % optional device limit
+        \node[font=\scriptsize, align=center] at (1.85,-0.5) {IoT device profile: optional\\CPU and memory limit on charon};
+        \node[font=\scriptsize, align=center] at (12.75,-0.5) {identical binaries:\\both peers cloned from \texttt{pqc-base}};
+    \end{tikzpicture}
+    \caption{Test bed topology. IKE (UDP 500 and 4500) and ESP between 10.10.1.100 and 10.10.2.100 always pass through \texttt{pqc-wan}, where the network profiles are applied and all packets are captured. The grey hosts are network namespaces inside the gateways, whose traffic the tunnel protects. Addresses as in \texttt{lab/lab.env}.}
+    \label{fig:lab-topology}
+\end{figure}
 
 \subsection{Classical baseline configuration}
 \label{sec:impl-baseline}
