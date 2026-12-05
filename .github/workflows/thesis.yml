@@ -4,9 +4,11 @@
 # Draft mode (default): only hard errors fail the run. Submission mode (tag
 # "submission-*" or manual run with mode=submission): unfinished-work gates fail too.
 # Review round: tag "review-N" builds main.pdf + a latexdiff PDF against the
-# previous review tag and keeps them as a workflow artifact for 90 days.
+# previous review tag, keeps them as a workflow artifact for 90 days and publishes
+# them as a pre-release named "Review round N" (job "publish").
 #
-# The workflow never pushes to the repository (permissions: contents: read).
+# The workflow never pushes commits. Only the publish job may write, and only to
+# create the release of a review tag.
 name: thesis
 
 on:
@@ -122,3 +124,47 @@ jobs:
         run: |
           echo "At least one gate at FAIL level failed; see the job summary."
           exit 1
+
+  # Review round: a "review-N" tag also publishes the packet as a pre-release, so the
+  # reviewer gets a public download link without a GitHub account (workflow artifacts
+  # need one). The PDF stays unencrypted, so any PDF reader can annotate it; the
+  # annotated copy comes back by e-mail and the comments are kept outside the repository.
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/review-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write          # create the release; this job does not push commits
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: thesis-${{ github.run_number }}
+          path: packet
+
+      - name: Check that the PDF can be annotated
+        run: |
+          test -s packet/main.pdf || { echo "main.pdf missing"; exit 1; }
+          if grep -aq '/Encrypt' packet/main.pdf; then
+            echo "main.pdf is encrypted; reviewers could not annotate it"; exit 1
+          fi
+
+      - name: Create the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          round="${TAG#review-}"
+          {
+            echo "Review round ${round}, commit ${GITHUB_SHA::7}."
+            echo
+            echo "- \`main.pdf\`: the thesis."
+            echo "- \`changes-since-*.pdf\` (if present): changes since the previous round, marked."
+            echo "- \`SHA256SUMS\`: checksums of the PDFs."
+            echo
+            echo "To comment: open the PDF in any reader (Acrobat Reader, Preview, Okular, a browser),"
+            echo "add highlights and notes, save, and send the file back by e-mail."
+          } > notes.md
+          gh release create "$TAG" packet/*.pdf packet/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+            --title "Review round ${round}" --notes-file notes.md

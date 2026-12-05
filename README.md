@@ -52,8 +52,10 @@ repository: CI reads it from the `FORBIDDEN_PATTERNS` secret, a local run from
 1. Tag the round with a signed tag, `git tag -s review-N -m "Review round N"`, and push it.
 2. CI keeps an artifact `thesis-<run>` for 90 days: `main.pdf`, `changes-since-review-<N-1>.pdf`
    (latexdiff, best effort), the build logs and `SHA256SUMS`.
-3. The PDFs go to the supervisor, who annotates them in any PDF reader and sends them back.
-   The comments are tracked outside this repository.
+3. CI also publishes the PDFs and `SHA256SUMS` as a pre-release "Review round N", whose download
+   links work without a GitHub account. It refuses an encrypted PDF, so any reader can annotate it.
+4. The link goes to the supervisor by e-mail. The supervisor annotates the PDF in any PDF reader
+   and sends it back. The comments are tracked outside this repository.
 
 A tag `submission-*` runs the checks in submission mode.
 
