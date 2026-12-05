@@ -1,10 +1,8 @@
 # lab/: IKEv2 test bed for ML-KEM measurements
 
-The test bed runs on a single laptop. It has three Linux VMs (Lima, Ubuntu 24.04 arm64) and
-strongSwan 6.x built from source with ML-KEM support. Thesis chapter 4 describes it, and appendix A lists its configuration.
+The test bed runs on a single laptop. It has three Linux VMs (Lima, Ubuntu 24.04 arm64) and strongSwan 6.x built from source with ML-KEM support. Thesis chapter 4 describes it, and appendix A lists its configuration.
 
-> **Status: L0–L4 validated on 2026-11-18, L5 on 2026-11-24** (reports in [results/](../results/)).
-> The files for L6–L7 (measurement client, profiles other than `lan` and `ltem`) are still a design.
+> **Status: L0–L4 validated on 2026-11-18, L5 on 2026-11-24** (reports in [results/](../results/)). The files for L6–L7 (measurement client, profiles other than `lan` and `ltem`) are still a design.
 
 ## Topology
 
@@ -40,11 +38,9 @@ strongSwan 6.x built from source with ML-KEM support. Thesis chapter 4 describes
 
 ## Build order
 
-All commands run on the macOS host from the repository root. `lab.sh` copies `lab/` into the VMs;
-run `lab/lima/lab.sh sync` after editing a script.
+All commands run on the macOS host from the repository root. `lab.sh` copies `lab/` into the VMs; run `lab/lima/lab.sh sync` after editing a script.
 
-By hand, a configuration is activated with `sudo /opt/pqc-lab/swanctl/use.sh resp <id>` in `pqc-resp`,
-the same with `ini` in `pqc-ini`, then `sudo swanctl --initiate --child <id>-lan` in `pqc-ini`.
+By hand, a configuration is activated with `sudo /opt/pqc-lab/swanctl/use.sh resp <id>` in `pqc-resp`, the same with `ini` in `pqc-ini`, then `sudo swanctl --initiate --child <id>-lan` in `pqc-ini`.
 
 | Step | Commands | Done when |
 |---|---|---|
@@ -60,22 +56,7 @@ the same with `ini` in `pqc-ini`, then `sudo swanctl --initiate --child <id>-lan
 - **Lab only.** The keys, the PKI and the `save-keys` plugin, which writes session keys to disk for Wireshark, must never be used on a real gateway.
 - **Generated material stays out of git.** The lab PKI is generated inside the VMs (`/var/lib/pqc-lab/pki`). Raw results go under `results/raw/`, which is ignored.
 - **Lab VMs only.** The scripts touch only VMs whose names start with `pqc-`. During measurement runs, stop every other VM and every heavy host process.
-- **Pin and record versions.** Every version change is a commit to `lab.env` and a line in chapter 4.
-  The OS packages do not change by themselves: `provision/freeze-packages.sh` (run by `lab.sh base`
-  and the setup scripts) masks the apt timers and turns unattended-upgrades off, which is acceptable
-  only because the lab is isolated. Every report header lists the kernel and the relevant package
-  versions of each VM, and warns when the two peers differ. Upgrade by hand, between campaigns.
-- **Clocks.** NTP gets no answer through the `user-v2` networks, and a VM's clock stands still while
-  the host sleeps. `lab/lima/lab.sh clock` sets every lab VM from the host clock; `tunnel-check.sh`
-  does it before each run. Durations never mix clocks: they come from one pcap or one client.
-- **Network state.** The lab addresses, the routes via `pqc-wan` and the blackhole routes are also
-  written as systemd-networkd drop-ins (`/etc/systemd/network/10-netplan-<if>.network.d/50-pqc-lab.conf`),
-  so a restart of networkd keeps them. Without the drop-ins, networkd drops them as foreign on every
-  restart; unattended-upgrades restarted it on 2026-11-19. `tunnel-check.sh` and `link-check.sh`
-  first run `lab/lima/lab.sh net-check` and refuse to start without that state, because a run on a
-  broken path still writes a plausible report. After a VM reboot, `lab/lima/lab.sh net` restores
-  the state, including the namespaces.
-- **Wireshark elsewhere.** The key files from `/var/lib/pqc-lab/wireshark` work in Wireshark 4.x
-  after two adjustments, which `ike-table.sh` makes itself: AES-GCM entries in `esp_sa` need `NULL`
-  authentication and the ICV length in the name, and with RFC 9370 the IKE table holds one line per
-  key generation for the same SPIs, while Wireshark uses one line per SPI pair.
+- **Pin and record versions.** Every version change is a commit to `lab.env` and a line in chapter 4. The OS packages do not change by themselves: `provision/freeze-packages.sh` (run by `lab.sh base` and the setup scripts) masks the apt timers and turns unattended-upgrades off, which is acceptable only because the lab is isolated. Every report header lists the kernel and the relevant package versions of each VM, and warns when the two peers differ. Upgrade by hand, between campaigns.
+- **Clocks.** NTP gets no answer through the `user-v2` networks, and a VM's clock stands still while the host sleeps. `lab/lima/lab.sh clock` sets every lab VM from the host clock; `tunnel-check.sh` does it before each run. Durations never mix clocks: they come from one pcap or one client.
+- **Network state.** The lab addresses, the routes via `pqc-wan` and the blackhole routes are also written as systemd-networkd drop-ins (`/etc/systemd/network/10-netplan-<if>.network.d/50-pqc-lab.conf`), so a restart of networkd keeps them. Without the drop-ins, networkd drops them as foreign on every restart; unattended-upgrades restarted it on 2026-11-19. `tunnel-check.sh` and `link-check.sh` first run `lab/lima/lab.sh net-check` and refuse to start without that state, because a run on a broken path still writes a plausible report. After a VM reboot, `lab/lima/lab.sh net` restores the state, including the namespaces.
+- **Wireshark elsewhere.** The key files from `/var/lib/pqc-lab/wireshark` work in Wireshark 4.x after two adjustments, which `ike-table.sh` makes itself: AES-GCM entries in `esp_sa` need `NULL` authentication and the ICV length in the name, and with RFC 9370 the IKE table holds one line per key generation for the same SPIs, while Wireshark uses one line per SPI pair.

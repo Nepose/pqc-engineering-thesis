@@ -1,12 +1,8 @@
 # Hybrid post-quantum key exchange in an IPsec VPN
 
-Engineering thesis (working title: *Hybrid post-quantum key exchange in an IPsec VPN:
-implementation and performance evaluation*), Warsaw University of Technology, Faculty of
-Electronics and Information Technology.
+Engineering thesis (working title: *Hybrid post-quantum key exchange in an IPsec VPN: implementation and performance evaluation*), Warsaw University of Technology, Faculty of Electronics and Information Technology.
 
-The thesis measures what pure and hybrid ML-KEM (FIPS 203) cost in IKEv2 compared with
-X25519: for the initial IKE SA, for every rekeying procedure, and on constrained links. It
-uses an unmodified strongSwan release in a test bed of virtual machines.
+The thesis measures what pure and hybrid ML-KEM (FIPS 203) cost in IKEv2 compared with X25519: for the initial IKE SA, for every rekeying procedure, and on constrained links. It uses an unmodified strongSwan release in a test bed of virtual machines.
 
 ## Layout
 
@@ -33,35 +29,24 @@ The PDF is `build/main.pdf`.
 
 ## Checks
 
-`scripts/check-thesis.sh` builds the thesis from a copy of the tracked files and runs the
-checks that CI runs. It writes nothing into the repository when `--out` points elsewhere:
+`scripts/check-thesis.sh` builds the thesis from a copy of the tracked files and runs the checks that CI runs. It writes nothing into the repository when `--out` points elsewhere:
 
 ```sh
 scripts/check-thesis.sh --out /tmp/thesis-check                     # draft mode
 scripts/check-thesis.sh --out /tmp/thesis-check --mode submission   # final check
 ```
 
-In draft mode only hard errors fail: build errors, undefined references or citations,
-duplicate labels, biber errors. Submission mode also fails on overfull boxes, chktex
-warnings, `\placeholder` and TODO markers. The list of forbidden terms is not stored in the
-repository: CI reads it from the `FORBIDDEN_PATTERNS` secret, a local run from
-`~/.config/pqc-thesis/forbidden.txt` (one extended regular expression per line).
+In draft mode only hard errors fail: build errors, undefined references or citations, duplicate labels, biber errors. Submission mode also fails on overfull boxes, chktex warnings, `\placeholder` and TODO markers. The list of forbidden terms is not stored in the repository: CI reads it from the `FORBIDDEN_PATTERNS` secret, a local run from `~/.config/pqc-thesis/forbidden.txt` (one extended regular expression per line).
 
 ## Review rounds
 
 1. Tag the round with a signed tag, `git tag -s review-N -m "Review round N"`, and push it.
-2. CI keeps an artifact `thesis-<run>` for 90 days: `main.pdf`, `changes-since-review-<N-1>.pdf`
-   (latexdiff, best effort), the build logs and `SHA256SUMS`.
-3. CI also publishes the PDFs and `SHA256SUMS` as a pre-release "Review round N", whose download
-   links work without a GitHub account. It refuses an encrypted PDF, so any reader can annotate it.
-4. The link goes to the supervisor by e-mail. The supervisor annotates the PDF in any PDF reader
-   and sends it back. The comments are tracked outside this repository.
+2. CI keeps an artifact `thesis-<run>` for 90 days: `main.pdf`, `changes-since-review-<N-1>.pdf` (latexdiff, best effort), the build logs and `SHA256SUMS`.
+3. CI also publishes the PDFs and `SHA256SUMS` as a pre-release "Review round N", whose download links work without a GitHub account. It refuses an encrypted PDF, so any reader can annotate it.
+4. The link goes to the supervisor by e-mail. The supervisor annotates the PDF in any PDF reader and sends it back. The comments are tracked outside this repository.
 
 A tag `submission-*` runs the checks in submission mode.
 
 ## Origin and licence
 
-The thesis class and layout come from the
-[WUT-Thesis](https://github.com/ArturB/WUT-Thesis) template by Artur M. Brodzki, loosely based
-on [EiTI-Szablon](https://github.com/pwozniak/EiTI-Szablon) by Piotr Woźniak, distributed
-under the GNU General Public License v3 ([LICENSE](LICENSE)).
+The thesis class and layout come from the [WUT-Thesis](https://github.com/ArturB/WUT-Thesis) template by Artur M. Brodzki, loosely based on [EiTI-Szablon](https://github.com/pwozniak/EiTI-Szablon) by Piotr Woźniak, distributed under the GNU General Public License v3 ([LICENSE](LICENSE)).

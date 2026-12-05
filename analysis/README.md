@@ -1,7 +1,6 @@
 # analysis/
 
-Scripts that turn raw measurement data from `results/` into the tables and plots of chapter 6.
-They are written in phase P3/P5 and only read raw data. They never modify it.
+Scripts that turn raw measurement data from `results/` into the tables and plots of chapter 6. They are written in phase P3/P5 and only read raw data. They never modify it.
 
 Planned contents:
 

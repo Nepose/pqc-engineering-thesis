@@ -2,55 +2,20 @@
 \section{Background and state of the art}
 \label{sec:sota}
 
-This chapter leads from the problem to the gap that this thesis addresses. It
-introduces the quantum threat and ML-KEM, IPsec and IKEv2, and the IETF
-specifications that add post-quantum key exchange to IKEv2. It closes with the
-implementations and measurements published so far and the gap they leave.
+This chapter leads from the problem to the gap that this thesis addresses. It introduces the quantum threat and ML-KEM, IPsec and IKEv2, and the IETF specifications that add post-quantum key exchange to IKEv2. It closes with the implementations and measurements published so far and the gap they leave.
 
 %---------------------------------------------------------------------------
 \subsection{The quantum threat and ML-KEM}
 \label{sec:sota-quantum}
 
-Virtually all deployed public-key cryptography (RSA, Diffie--Hellman, ECDSA)
-rests on the hardness of integer factorisation or of the discrete logarithm
-problem. In 1994 Shor showed that a
-sufficiently large quantum computer solves both in polynomial time~\cite{shor1997}.
-A \emph{cryptographically relevant quantum computer} (CRQC) would therefore
-break every classical key exchange and signature scheme in use today. Symmetric
-primitives are affected far less. Grover's algorithm~\cite{grover1996} offers
-only a quadratic speed-up for exhaustive key search, which longer keys
-compensate for (e.g.\ AES-256 instead of AES-128). Encrypted traffic therefore
-remains secure if its keys were established in a quantum-resistant way.
+Virtually all deployed public-key cryptography (RSA, Diffie--Hellman, ECDSA) rests on the hardness of integer factorisation or of the discrete logarithm problem. In 1994 Shor showed that a sufficiently large quantum computer solves both in polynomial time~\cite{shor1997}. A \emph{cryptographically relevant quantum computer} (CRQC) would therefore break every classical key exchange and signature scheme in use today. Symmetric primitives are affected far less. Grover's algorithm~\cite{grover1996} offers only a quadratic speed-up for exhaustive key search, which longer keys compensate for (e.g.\ AES-256 instead of AES-128). Encrypted traffic therefore remains secure if its keys were established in a quantum-resistant way.
 
-The handshake of a VPN uses public-key cryptography in two ways that are not
-equally urgent. The \textbf{key exchange} is exposed to the \emph{harvest now,
-decrypt later} (HNDL) attack: a passive adversary records the handshake together
-with the encrypted traffic today and, once a CRQC becomes available, recovers
-the session keys and decrypts the recording. \textbf{Authentication} only has to resist forgery \emph{at the
-moment} the handshake takes place, so a signature broken in the future does not
-compromise past sessions. The migration of key exchange is therefore
-prioritised, authentication can stay classical for now, and the key exchange of
-a VPN is the focus of this thesis.
+The handshake of a VPN uses public-key cryptography in two ways that are not equally urgent. The \textbf{key exchange} is exposed to the \emph{harvest now, decrypt later} (HNDL) attack: a passive adversary records the handshake together with the encrypted traffic today and, once a CRQC becomes available, recovers the session keys and decrypts the recording. \textbf{Authentication} only has to resist forgery \emph{at the moment} the handshake takes place, so a signature broken in the future does not compromise past sessions. The migration of key exchange is therefore prioritised, authentication can stay classical for now, and the key exchange of a VPN is the focus of this thesis.
 
-In August 2024 NIST published the first three post-quantum standards: FIPS~203
-(ML-KEM, a key-encapsulation mechanism derived from
-CRYSTALS-Kyber)~\cite{fips203}, FIPS~204 (ML-DSA)~\cite{fips204} and FIPS~205
-(SLH-DSA)~\cite{fips205}, the latter two being signature schemes. Under NIST's
-transition timeline, quantum-vulnerable key establishment and signatures (at
-112 bits of classical security or more) are deprecated after 2030 and
-disallowed after 2035~\cite{nistir8547}.
+In August 2024 NIST published the first three post-quantum standards: FIPS~203 (ML-KEM, a key-encapsulation mechanism derived from CRYSTALS-Kyber)~\cite{fips203}, FIPS~204 (ML-DSA)~\cite{fips204} and FIPS~205 (SLH-DSA)~\cite{fips205}, the latter two being signature schemes. Under NIST's transition timeline, quantum-vulnerable key establishment and signatures (at 112 bits of classical security or more) are deprecated after 2030 and disallowed after 2035~\cite{nistir8547}.
 
 \paragraph{KEM versus Diffie--Hellman.}
-A key-encapsulation mechanism (KEM) such as ML-KEM is not a drop-in replacement
-for Diffie--Hellman. It consists of three algorithms: \emph{KeyGen} produces an
-encapsulation (public) key and a decapsulation (private) key; \emph{Encaps}
-takes the encapsulation key and outputs a shared secret together with a
-ciphertext; \emph{Decaps} recovers the shared secret from the ciphertext. The
-roles are asymmetric: the party that starts the exchange, the
-\emph{initiator}, sends the encapsulation key, and the \emph{responder} returns
-the ciphertext, whereas in Diffie--Hellman both parties send structurally
-identical public values. The more important difference is size
-(Table~\ref{tab:ke-sizes}).
+A key-encapsulation mechanism (KEM) such as ML-KEM is not a drop-in replacement for Diffie--Hellman. It consists of three algorithms: \emph{KeyGen} produces an encapsulation (public) key and a decapsulation (private) key; \emph{Encaps} takes the encapsulation key and outputs a shared secret together with a ciphertext; \emph{Decaps} recovers the shared secret from the ciphertext. The roles are asymmetric: the party that starts the exchange, the \emph{initiator}, sends the encapsulation key, and the \emph{responder} returns the ciphertext, whereas in Diffie--Hellman both parties send structurally identical public values. The more important difference is size (Table~\ref{tab:ke-sizes}).
 
 \begin{table}[!ht] \centering
     \caption{Size of key-exchange data sent by each party (bytes).}
@@ -67,64 +32,23 @@ identical public values. The more important difference is size
 \end{table}
 
 \paragraph{Hybrid key exchange.}
-A \emph{hybrid} key exchange combines a classical and a post-quantum algorithm so
-that the resulting key remains secure as long as at least one of the components
-is unbroken; RFC~9794 calls this a post-quantum/traditional (PQ/T)
-hybrid~\cite{rfc9794}. Lattice-based KEMs have been studied far less than ECDH, so hybrid
-deployment is recommended during the transition by the French ANSSI~\cite{anssi2023} and the German BSI, whose guideline recommends
-post-quantum key agreement \emph{only} in combination with a classical
-mechanism~\cite{bsiTr02102}. Eighteen EU member states took the same position in
-a joint statement in November 2024~\cite{jointPqc2024}.
+A \emph{hybrid} key exchange combines a classical and a post-quantum algorithm so that the resulting key remains secure as long as at least one of the components is unbroken; RFC~9794 calls this a post-quantum/traditional (PQ/T) hybrid~\cite{rfc9794}. Lattice-based KEMs have been studied far less than ECDH, so hybrid deployment is recommended during the transition by the French ANSSI~\cite{anssi2023} and the German BSI, whose guideline recommends post-quantum key agreement \emph{only} in combination with a classical mechanism~\cite{bsiTr02102}. Eighteen EU member states took the same position in a joint statement in November 2024~\cite{jointPqc2024}.
 
 %---------------------------------------------------------------------------
 \subsection{IPsec and IKEv2}
 \label{sec:sota-ipsec}
 
-IPsec is a suite of protocols that protects traffic at the IP layer, most
-commonly to build virtual private networks (VPNs) between
-sites~\cite{rfc4301}. Protection is organised in
-\emph{Security Associations} (SAs). An SA is a one-way ``connection'' with
-agreed algorithms and keys, so two-way traffic needs a pair of SAs. A policy
-database decides which packets must be protected, and an SA database holds the
-keys. VPNs almost exclusively protect traffic with the Encapsulating Security
-Payload (ESP)~\cite{rfc4303} in \emph{tunnel mode}, which encrypts the whole
-original packet and wraps it in a new IP header. This packet processing is
-usually performed by the operating system kernel and forms the \emph{data
-plane}.
+IPsec is a suite of protocols that protects traffic at the IP layer, most commonly to build virtual private networks (VPNs) between sites~\cite{rfc4301}. Protection is organised in \emph{Security Associations} (SAs). An SA is a one-way ``connection'' with agreed algorithms and keys, so two-way traffic needs a pair of SAs. A policy database decides which packets must be protected, and an SA database holds the keys. VPNs almost exclusively protect traffic with the Encapsulating Security Payload (ESP)~\cite{rfc4303} in \emph{tunnel mode}, which encrypts the whole original packet and wraps it in a new IP header. This packet processing is usually performed by the operating system kernel and forms the \emph{data plane}.
 
 \paragraph{Why IPsec needs a key exchange protocol.}
-ESP can protect a packet only when both gateways hold the same keys and use the
-same algorithms. An administrator could configure them by hand, but RFC~4301
-notes that manual keying is practical in small, static environments and does
-not scale well~\cite{rfc4301}. In practice the SAs are therefore created by
-a separate protocol, the \emph{Internet Key Exchange} (IKE). Before any
-traffic is protected, the two gateways run IKE over UDP (port 500, or 4500
-behind NAT). They agree on algorithms, establish a shared secret over the
-untrusted network, authenticate each other and derive the keys of the SAs.
-Later, IKE replaces these keys before the SAs expire. IKE runs in user space,
-for example in the strongSwan or Libreswan daemon, and forms the
-\emph{control plane}. Post-quantum cryptography changes only this control
-plane. ESP itself is unchanged.
+ESP can protect a packet only when both gateways hold the same keys and use the same algorithms. An administrator could configure them by hand, but RFC~4301 notes that manual keying is practical in small, static environments and does not scale well~\cite{rfc4301}. In practice the SAs are therefore created by a separate protocol, the \emph{Internet Key Exchange} (IKE). Before any traffic is protected, the two gateways run IKE over UDP (port 500, or 4500 behind NAT). They agree on algorithms, establish a shared secret over the untrusted network, authenticate each other and derive the keys of the SAs. Later, IKE replaces these keys before the SAs expire. IKE runs in user space, for example in the strongSwan or Libreswan daemon, and forms the \emph{control plane}. Post-quantum cryptography changes only this control plane. ESP itself is unchanged.
 
 \paragraph{From IKEv1 to IKEv2.}
-The first version of IKE~\cite{rfc2409} set up keys in two phases with several
-modes and was widely criticised for its complexity. Its successor, IKEv2, was
-first specified in RFC~4306~\cite{rfc4306} and is now defined by
-RFC~7296~\cite{rfc7296}, an Internet Standard. The two versions do not
-interoperate, and the post-quantum extensions of
-Section~\ref{sec:sota-pqc-ike} exist for IKEv2 only. The rest of this thesis
-therefore uses IKE to mean IKEv2.
+The first version of IKE~\cite{rfc2409} set up keys in two phases with several modes and was widely criticised for its complexity. Its successor, IKEv2, was first specified in RFC~4306~\cite{rfc4306} and is now defined by RFC~7296~\cite{rfc7296}, an Internet Standard. The two versions do not interoperate, and the post-quantum extensions of Section~\ref{sec:sota-pqc-ike} exist for IKEv2 only. The rest of this thesis therefore uses IKE to mean IKEv2.
 
 \paragraph{How IKEv2 works.}
 \label{sec:sota-ike}
-IKEv2 communicates in \emph{exchanges}. Each exchange is one request and one
-response, and if no response arrives, the peer that sent the request sends it
-again. The peers first establish an \emph{IKE SA}, which protects the IKE
-messages themselves, and then one or more \emph{Child SAs}, the ESP SAs that
-carry user traffic. Figure~\ref{fig:ikev2-flow} shows the initial exchanges in
-the notation of RFC~7296, in which \texttt{SK\{\ldots\}} denotes encrypted and
-integrity-protected payloads. The grey part is added only by the extensions of
-Section~\ref{sec:sota-pqc-ike}.
+IKEv2 communicates in \emph{exchanges}. Each exchange is one request and one response, and if no response arrives, the peer that sent the request sends it again. The peers first establish an \emph{IKE SA}, which protects the IKE messages themselves, and then one or more \emph{Child SAs}, the ESP SAs that carry user traffic. Figure~\ref{fig:ikev2-flow} shows the initial exchanges in the notation of RFC~7296, in which \texttt{SK\{\ldots\}} denotes encrypted and integrity-protected payloads. The grey part is added only by the extensions of Section~\ref{sec:sota-pqc-ike}.
 
 \begin{figure}[!ht]
     \centering
@@ -154,69 +78,29 @@ Section~\ref{sec:sota-pqc-ike}.
             (10.2,-3.25) -- (10.2,-4.45)
             node[midway, right=6pt, align=left] {\texttt{IKE\_AUTH}\\(encrypted)};
     \end{tikzpicture}
-        \caption{IKEv2 initial exchanges for a hybrid key exchange, e.g.\ X25519 +
-    ML-KEM-768 (based on RFC~7296~\cite{rfc7296}, RFC~9242~\cite{rfc9242} and
-    RFC~9370~\cite{rfc9370}). The grey exchange is added by RFC~9242 and
-    RFC~9370; the classical flow is the same without it.}
+        \caption{IKEv2 initial exchanges for a hybrid key exchange, e.g.\ X25519 + ML-KEM-768 (based on RFC~7296~\cite{rfc7296}, RFC~9242~\cite{rfc9242} and RFC~9370~\cite{rfc9370}). The grey exchange is added by RFC~9242 and RFC~9370; the classical flow is the same without it.}
     \label{fig:ikev2-flow}
     \label{fig:ikev2-hybrid}
 \end{figure}
 
 \paragraph{\texttt{IKE\_SA\_INIT}.}
-In the first exchange the initiator offers one or more proposals
-(\texttt{SAi1}), each a set of transforms: an encryption algorithm,
-a pseudorandom function ($\mathrm{prf}$), an integrity algorithm and a key
-exchange method (Transform Type~4). The responder picks one (\texttt{SAr1}).
-The peers also exchange nonces (\texttt{Ni}, \texttt{Nr}) and perform a
-Diffie--Hellman exchange (\texttt{KEi}, \texttt{KEr}). A wrong guess of
-the method (\texttt{INVALID\_KE\_PAYLOAD}) or a \texttt{COOKIE} request from
-a loaded responder adds a round trip. Nothing in this exchange is encrypted. Once it
-completes, both peers compute the shared Diffie--Hellman secret $g^{ir}$ and
-derive all keys of the IKE SA:
+In the first exchange the initiator offers one or more proposals (\texttt{SAi1}), each a set of transforms: an encryption algorithm, a pseudorandom function ($\mathrm{prf}$), an integrity algorithm and a key exchange method (Transform Type~4). The responder picks one (\texttt{SAr1}). The peers also exchange nonces (\texttt{Ni}, \texttt{Nr}) and perform a Diffie--Hellman exchange (\texttt{KEi}, \texttt{KEr}). A wrong guess of the method (\texttt{INVALID\_KE\_PAYLOAD}) or a \texttt{COOKIE} request from a loaded responder adds a round trip. Nothing in this exchange is encrypted. Once it completes, both peers compute the shared Diffie--Hellman secret $g^{ir}$ and derive all keys of the IKE SA:
 \begin{align}
     \mathit{SKEYSEED} &= \mathrm{prf}(N_i \,|\, N_r,\; g^{ir}) \label{eq:skeyseed}\\
     \{SK_d \,|\, SK_{ai} \,|\, SK_{ar} \,|\, SK_{ei} \,|\, SK_{er} \,|\, SK_{pi} \,|\, SK_{pr}\}
         &= \mathrm{prf+}(\mathit{SKEYSEED},\; N_i \,|\, N_r \,|\, SPI_i \,|\, SPI_r) \label{eq:keys}
 \end{align}
-$SK_{e}$ and $SK_{a}$ protect later IKE messages, $SK_{p}$ is used for the
-\texttt{AUTH} payload, and $SK_d$ seeds all Child SA keys and future IKE SA keys.
+$SK_{e}$ and $SK_{a}$ protect later IKE messages, $SK_{p}$ is used for the \texttt{AUTH} payload, and $SK_d$ seeds all Child SA keys and future IKE SA keys.
 
 \paragraph{\texttt{IKE\_AUTH}.}
-The second exchange is protected with the keys derived above. The peers reveal
-their identities (\texttt{IDi}, \texttt{IDr}), optionally exchange
-certificates, and prove possession of their credentials in the \texttt{AUTH}
-payload, a signature or MAC that also covers the sender's own
-\texttt{IKE\_SA\_INIT} message and so authenticates the unprotected first
-exchange retroactively. The same exchange creates the first Child SA: \texttt{SAi2}/\texttt{SAr2} negotiate the ESP algorithms, and the traffic
-selectors \texttt{TSi}/\texttt{TSr} define which traffic it protects. No
-additional key exchange takes place, and the Child SA keys are derived as
+The second exchange is protected with the keys derived above. The peers reveal their identities (\texttt{IDi}, \texttt{IDr}), optionally exchange certificates, and prove possession of their credentials in the \texttt{AUTH} payload, a signature or MAC that also covers the sender's own \texttt{IKE\_SA\_INIT} message and so authenticates the unprotected first exchange retroactively. The same exchange creates the first Child SA: \texttt{SAi2}/\texttt{SAr2} negotiate the ESP algorithms, and the traffic selectors \texttt{TSi}/\texttt{TSr} define which traffic it protects. No additional key exchange takes place, and the Child SA keys are derived as
 \begin{equation}
     \mathit{KEYMAT} = \mathrm{prf+}(SK_d,\; N_i \,|\, N_r). \label{eq:keymat}
 \end{equation}
 
 \paragraph{\texttt{CREATE\_CHILD\_SA} and rekeying.}
 \label{sec:sota-rekey}
-Once the IKE SA is established, either peer may start a
-\texttt{CREATE\_CHILD\_SA} exchange to create an additional Child SA or to
-replace an existing SA before its lifetime, measured in time or in the volume
-of protected data, expires. RFC~7296 distinguishes four procedures. A
-\emph{Child SA rekey without key exchange} derives the new keys
-according to Equation~\eqref{eq:keymat} from fresh nonces only, so an attacker
-who learns $SK_d$ can compute them and the variant provides no perfect forward
-secrecy (PFS). In a \emph{Child SA rekey with key exchange}, the exchange also
-carries \texttt{KEi}/\texttt{KEr}, and a new Diffie--Hellman secret
-$g^{ir}_{\mathrm{new}}$ is mixed into $\mathit{KEYMAT}$, which gives the Child SA
-PFS with respect to the IKE SA. An \emph{IKE SA rekey} carries an IKE SA proposal and
-a mandatory key exchange. The new seed combines the old $SK_d$ with the new
-Diffie--Hellman secret, and existing Child SAs are transferred to the new IKE
-SA. \emph{Reauthentication} re-verifies the peers' credentials, for example to
-detect a revoked certificate. It has no dedicated exchange: a completely new IKE
-SA and its Child SAs are created with \texttt{IKE\_SA\_INIT} and
-\texttt{IKE\_AUTH}, and the old ones are deleted. Every procedure in which a fresh key exchange takes place is a point
-where a quantum-vulnerable algorithm may be used. If a later rekey uses
-classical Diffie--Hellman alone, an HNDL adversary can recover the keys of every
-SA established from that point on. Moreover, \texttt{CREATE\_CHILD\_SA} in
-RFC~7296 can carry only a single \texttt{KE} payload.
+Once the IKE SA is established, either peer may start a \texttt{CREATE\_CHILD\_SA} exchange to create an additional Child SA or to replace an existing SA before its lifetime, measured in time or in the volume of protected data, expires. RFC~7296 distinguishes four procedures. A \emph{Child SA rekey without key exchange} derives the new keys according to Equation~\eqref{eq:keymat} from fresh nonces only, so an attacker who learns $SK_d$ can compute them and the variant provides no perfect forward secrecy (PFS). In a \emph{Child SA rekey with key exchange}, the exchange also carries \texttt{KEi}/\texttt{KEr}, and a new Diffie--Hellman secret $g^{ir}_{\mathrm{new}}$ is mixed into $\mathit{KEYMAT}$, which gives the Child SA PFS with respect to the IKE SA. An \emph{IKE SA rekey} carries an IKE SA proposal and a mandatory key exchange. The new seed combines the old $SK_d$ with the new Diffie--Hellman secret, and existing Child SAs are transferred to the new IKE SA. \emph{Reauthentication} re-verifies the peers' credentials, for example to detect a revoked certificate. It has no dedicated exchange: a completely new IKE SA and its Child SAs are created with \texttt{IKE\_SA\_INIT} and \texttt{IKE\_AUTH}, and the old ones are deleted. Every procedure in which a fresh key exchange takes place is a point where a quantum-vulnerable algorithm may be used. If a later rekey uses classical Diffie--Hellman alone, an HNDL adversary can recover the keys of every SA established from that point on. Moreover, \texttt{CREATE\_CHILD\_SA} in RFC~7296 can carry only a single \texttt{KE} payload.
 
 %---------------------------------------------------------------------------
 \subsection{Post-quantum key exchange in IKEv2}
@@ -224,86 +108,28 @@ RFC~7296 can carry only a single \texttt{KE} payload.
 
 \paragraph{The size problem and IKE fragmentation.}
 \label{sec:sota-frag}
-Post-quantum public keys and ciphertexts are an order of magnitude larger than
-classical ones (Table~\ref{tab:ke-sizes}). IKEv2 runs over UDP, so a message
-larger than the maximum transmission unit (MTU) of the path is fragmented at
-the IP layer. In practice IP fragments
-are often lost: some NAT devices do not pass them, and many firewalls discard
-them by default~\cite{rfc7383}. RFC~7383~\cite{rfc7383} solves the problem inside IKE
-itself: once both peers have announced support in \texttt{IKE\_SA\_INIT}, the
-sender splits the plaintext of a large encrypted message into chunks and
-protects each chunk separately. Because each fragment is encrypted, fragmentation is only possible once the
-keys $SK_e$ and $SK_a$ exist, so messages of \texttt{IKE\_SA\_INIT} \emph{cannot} be fragmented at the IKE
-layer~\cite{rfc7383}. A post-quantum public key in the \texttt{KEi} payload of \texttt{IKE\_SA\_INIT} falls back on IP fragmentation. Moreover, RFC~7383 does not retransmit
-individual fragments: if any fragment of a request is lost, the initiator
-retransmits the whole message after its normal IKEv2 timeout. If packets are
-lost independently with probability $p$, a message of $k$ fragments arrives
-intact with probability $(1-p)^k$. Under loss, this is the main cost of post-quantum IKEv2 (Section~\ref{sec:sota-impl}).
+Post-quantum public keys and ciphertexts are an order of magnitude larger than classical ones (Table~\ref{tab:ke-sizes}). IKEv2 runs over UDP, so a message larger than the maximum transmission unit (MTU) of the path is fragmented at the IP layer. In practice IP fragments are often lost: some NAT devices do not pass them, and many firewalls discard them by default~\cite{rfc7383}. RFC~7383~\cite{rfc7383} solves the problem inside IKE itself: once both peers have announced support in \texttt{IKE\_SA\_INIT}, the sender splits the plaintext of a large encrypted message into chunks and protects each chunk separately. Because each fragment is encrypted, fragmentation is only possible once the keys $SK_e$ and $SK_a$ exist, so messages of \texttt{IKE\_SA\_INIT} \emph{cannot} be fragmented at the IKE layer~\cite{rfc7383}. A post-quantum public key in the \texttt{KEi} payload of \texttt{IKE\_SA\_INIT} falls back on IP fragmentation. Moreover, RFC~7383 does not retransmit individual fragments: if any fragment of a request is lost, the initiator retransmits the whole message after its normal IKEv2 timeout. If packets are lost independently with probability $p$, a message of $k$ fragments arrives intact with probability $(1-p)^k$. Under loss, this is the main cost of post-quantum IKEv2 (Section~\ref{sec:sota-impl}).
 
 \paragraph{Pure ML-KEM.}
 \label{sec:sota-mlkem}
-The use of ML-KEM in IKEv2 is specified in the Internet-Draft
-\texttt{draft-ietf-\allowbreak ipsecme-\allowbreak ikev2-\allowbreak mlkem}~\cite{ikev2mlkem}. This thesis refers to
-revision~09 (July 2026), in the RFC Editor queue as of October 2026.
+The use of ML-KEM in IKEv2 is specified in the Internet-Draft \texttt{draft-ietf-\allowbreak ipsecme-\allowbreak ikev2-\allowbreak mlkem}~\cite{ikev2mlkem}. This thesis refers to revision~09 (July 2026), in the RFC Editor queue as of October 2026.
 % TODO before submission: check the datatracker; if published, cite the RFC.
-The draft registers three Transform Type~4 (key exchange method) identifiers: 35
-(\texttt{ml-kem-512}), 36 (\texttt{ml-kem-768}) and 37
-(\texttt{ml-kem-1024}). Its asymmetric roles fit the request/response pattern of
-IKEv2, in which the initiator speaks first: the initiator runs \emph{KeyGen} and
-sends the encapsulation key in \texttt{KEi}, and the responder runs \emph{Encaps}
-and returns the ciphertext in \texttt{KEr}. The resulting shared secret takes
-the place of $g^{ir}$ in all key derivations. On its own in
-\texttt{IKE\_SA\_INIT}, the draft allows ML-KEM without reservation only for
-ML-KEM-512, whose messages are unlikely to exceed common path MTUs.
-Implementations that use UDP and do not perform path MTU (PMTU) discovery
-\emph{should not} place ML-KEM-768 or ML-KEM-1024 in \texttt{IKE\_SA\_INIT}
-when the path MTU is unknown or restricted. Over a reliable transport for IKE,
-or with a guaranteed path MTU, any parameter set may be used
-there~\cite{ikev2mlkem}. Because
-IKEv2 authenticates the negotiation only afterwards, an active attacker could
-steer peers towards a classical-only proposal, so the draft recommends rejecting
-proposals without ML-KEM from peers known to support it~\cite{ikev2mlkem}.
+The draft registers three Transform Type~4 (key exchange method) identifiers: 35 (\texttt{ml-kem-512}), 36 (\texttt{ml-kem-768}) and 37 (\texttt{ml-kem-1024}). Its asymmetric roles fit the request/response pattern of IKEv2, in which the initiator speaks first: the initiator runs \emph{KeyGen} and sends the encapsulation key in \texttt{KEi}, and the responder runs \emph{Encaps} and returns the ciphertext in \texttt{KEr}. The resulting shared secret takes the place of $g^{ir}$ in all key derivations. On its own in \texttt{IKE\_SA\_INIT}, the draft allows ML-KEM without reservation only for ML-KEM-512, whose messages are unlikely to exceed common path MTUs. Implementations that use UDP and do not perform path MTU (PMTU) discovery \emph{should not} place ML-KEM-768 or ML-KEM-1024 in \texttt{IKE\_SA\_INIT} when the path MTU is unknown or restricted. Over a reliable transport for IKE, or with a guaranteed path MTU, any parameter set may be used there~\cite{ikev2mlkem}. Because IKEv2 authenticates the negotiation only afterwards, an active attacker could steer peers towards a classical-only proposal, so the draft recommends rejecting proposals without ML-KEM from peers known to support it~\cite{ikev2mlkem}.
 
 \paragraph{Hybrid key exchange: \texttt{IKE\_INTERMEDIATE} and multiple key exchanges.}
 \label{sec:sota-multike}
-RFC~9242~\cite{rfc9242} introduces the \texttt{IKE\_INTERMEDIATE} exchange
-(exchange type 43), which takes place after \texttt{IKE\_SA\_INIT} and before
-\texttt{IKE\_AUTH}. Since the keys derived from \texttt{IKE\_SA\_INIT} already exist, its messages
-are encrypted and can therefore be fragmented with RFC~7383. As they take
-place before the peers are authenticated, \texttt{AUTH} in \texttt{IKE\_AUTH}
-also covers them.
+RFC~9242~\cite{rfc9242} introduces the \texttt{IKE\_INTERMEDIATE} exchange (exchange type 43), which takes place after \texttt{IKE\_SA\_INIT} and before \texttt{IKE\_AUTH}. Since the keys derived from \texttt{IKE\_SA\_INIT} already exist, its messages are encrypted and can therefore be fragmented with RFC~7383. As they take place before the peers are authenticated, \texttt{AUTH} in \texttt{IKE\_AUTH} also covers them.
 
-RFC~9370~\cite{rfc9370} uses \texttt{IKE\_INTERMEDIATE} to perform up to
-eight key exchanges when an SA is established. It adds seven \emph{Additional Key
-Exchange} transform types, ADDKE1--ADDKE7. An initiator that wants
-X25519 combined with ML-KEM-768 proposes X25519 as Transform Type~4 and
-ML-KEM-768 as ADDKE1. The Transform Type~4 method is performed in
-\texttt{IKE\_SA\_INIT} as usual (Figure~\ref{fig:ikev2-hybrid}). Each
-additional method is then performed in its own \texttt{IKE\_INTERMEDIATE}
-exchange, which costs one round trip, carrying payloads $\mathrm{KEi}(n)$ and $\mathrm{KEr}(n)$. After the
-$n$-th exchange both peers mix the new shared secret $SK(n)$ into the key
-schedule:
+RFC~9370~\cite{rfc9370} uses \texttt{IKE\_INTERMEDIATE} to perform up to eight key exchanges when an SA is established. It adds seven \emph{Additional Key Exchange} transform types, ADDKE1--ADDKE7. An initiator that wants X25519 combined with ML-KEM-768 proposes X25519 as Transform Type~4 and ML-KEM-768 as ADDKE1. The Transform Type~4 method is performed in \texttt{IKE\_SA\_INIT} as usual (Figure~\ref{fig:ikev2-hybrid}). Each additional method is then performed in its own \texttt{IKE\_INTERMEDIATE} exchange, which costs one round trip, carrying payloads $\mathrm{KEi}(n)$ and $\mathrm{KEr}(n)$. After the $n$-th exchange both peers mix the new shared secret $SK(n)$ into the key schedule:
 \begin{equation}
     \mathit{SKEYSEED}(n) = \mathrm{prf}\bigl(SK_d(n{-}1),\; SK(n) \,|\, N_i \,|\, N_r\bigr),
 \end{equation}
-where $SK_d(0)$ is the $SK_d$ derived from \texttt{IKE\_SA\_INIT} by
-Equations~\eqref{eq:skeyseed} and~\eqref{eq:keys}. The first Child SA is derived from the final
-$SK_d$ as in Equation~\eqref{eq:keymat}, so both SAs depend on every key
-exchange.
+where $SK_d(0)$ is the $SK_d$ derived from \texttt{IKE\_SA\_INIT} by Equations~\eqref{eq:skeyseed} and~\eqref{eq:keys}. The first Child SA is derived from the final $SK_d$ as in Equation~\eqref{eq:keymat}, so both SAs depend on every key exchange.
 
-For the rekeys that carry a key exchange, RFC~9370 removes the single-KE limit
-of \texttt{CREATE\_CHILD\_SA}. The Transform Type~4 method is still performed in
-that exchange itself, and every additional method is
-performed in a new \texttt{IKE\_FOLLOWUP\_KE} exchange (exchange type 44).
-The keys are computed from all shared secrets once the last exchange is
-complete, and the new SA exists only then. Table~\ref{tab:rtt} summarises the effect on
-each procedure from Section~\ref{sec:sota-rekey}: each additional key exchange
-costs one more round trip in every procedure that performs a key exchange.
+For the rekeys that carry a key exchange, RFC~9370 removes the single-KE limit of \texttt{CREATE\_CHILD\_SA}. The Transform Type~4 method is still performed in that exchange itself, and every additional method is performed in a new \texttt{IKE\_FOLLOWUP\_KE} exchange (exchange type 44). The keys are computed from all shared secrets once the last exchange is complete, and the new SA exists only then. Table~\ref{tab:rtt} summarises the effect on each procedure from Section~\ref{sec:sota-rekey}: each additional key exchange costs one more round trip in every procedure that performs a key exchange.
 
 \begin{table}[!ht] \centering
-    \caption{Exchanges and round trips per procedure, classical versus hybrid
-    with one additional key exchange (no \texttt{COOKIE} or
-    \texttt{INVALID\_KE\_PAYLOAD} round trips; deletion of old SAs not counted).}
+    \caption{Exchanges and round trips per procedure, classical versus hybrid with one additional key exchange (no \texttt{COOKIE} or \texttt{INVALID\_KE\_PAYLOAD} round trips; deletion of old SAs not counted).}
     \label{tab:rtt}
     \begin{tabular}{| p{0.2\linewidth} | p{0.27\linewidth} | p{0.4\linewidth} |} \hline
         Procedure & Classical (RFC~7296) & Hybrid (RFC~9370) \\ \hline\hline
@@ -328,28 +154,14 @@ costs one more round trip in every procedure that performs a key exchange.
 \paragraph{Preshared keys and authentication.}
 \label{sec:sota-ppk}
 \label{sec:sota-pqauth}
-Two further mechanisms exist but are not the focus of this thesis. RFC~8784
-defines a \emph{Post-quantum Preshared Key} (PPK), a long secret shared by both
-peers that is mixed into the key derivation, and RFC~9867 also allows a PPK to
-be mixed in during \texttt{IKE\_INTERMEDIATE} and \texttt{CREATE\_CHILD\_SA}
-exchanges~\cite{rfc8784,rfc9867}. A PPK
-needs no new algorithm, but it requires out-of-band distribution of a secret
-for every pair of peers, which scales poorly.
-Post-quantum signatures (ML-DSA~\cite{fips204}, SLH-DSA~\cite{fips205}) for IKEv2
-authentication are specified in
-\texttt{draft-ietf-\allowbreak ipsecme-\allowbreak ikev2-\allowbreak pqc-auth}~\cite{ikev2pqcauth}, also in the RFC
-Editor queue as of October 2026. As explained in Section~\ref{sec:sota-quantum},
-authentication is not exposed to HNDL, and larger certificates and signatures
-enlarge only the \texttt{IKE\_AUTH} messages, which RFC~7383 can already
-fragment.
+Two further mechanisms exist but are not the focus of this thesis. RFC~8784 defines a \emph{Post-quantum Preshared Key} (PPK), a long secret shared by both peers that is mixed into the key derivation, and RFC~9867 also allows a PPK to be mixed in during \texttt{IKE\_INTERMEDIATE} and \texttt{CREATE\_CHILD\_SA} exchanges~\cite{rfc8784,rfc9867}. A PPK needs no new algorithm, but it requires out-of-band distribution of a secret for every pair of peers, which scales poorly. Post-quantum signatures (ML-DSA~\cite{fips204}, SLH-DSA~\cite{fips205}) for IKEv2 authentication are specified in \texttt{draft-ietf-\allowbreak ipsecme-\allowbreak ikev2-\allowbreak pqc-auth}~\cite{ikev2pqcauth}, also in the RFC Editor queue as of October 2026. As explained in Section~\ref{sec:sota-quantum}, authentication is not exposed to HNDL, and larger certificates and signatures enlarge only the \texttt{IKE\_AUTH} messages, which RFC~7383 can already fragment.
 
 %---------------------------------------------------------------------------
 \subsection{Related work and research gap}
 \label{sec:sota-impl}
 
 \paragraph{Implementations.}
-The two most widely used open-source IKEv2 daemons for Linux, strongSwan~\cite{strongswan} and Libreswan~\cite{libreswan}, both implement standardised
-hybrid key exchange (Table~\ref{tab:impl}). The choice between them is made in Section~\ref{sec:analysis-vpn}.
+The two most widely used open-source IKEv2 daemons for Linux, strongSwan~\cite{strongswan} and Libreswan~\cite{libreswan}, both implement standardised hybrid key exchange (Table~\ref{tab:impl}). The choice between them is made in Section~\ref{sec:analysis-vpn}.
 
 \begin{table}[!ht] \centering
     \caption{Post-quantum features of open-source IKEv2 daemons (October 2026).}
@@ -364,12 +176,9 @@ hybrid key exchange (Table~\ref{tab:impl}). The choice between them is made in S
 % TODO: re-check versions before submission.
 
 \paragraph{Published measurements.}
-Table~\ref{tab:relwork} lists the measurements of post-quantum IKEv2 known to
-the author.
+Table~\ref{tab:relwork} lists the measurements of post-quantum IKEv2 known to the author.
 \begin{table}[!ht] \centering
-    \caption{Published measurements of post-quantum IKEv2. All studies measure
-    only the establishment of the first IKE SA (and Child SA); this thesis also
-    measures all rekeys and reauthentication.}
+    \caption{Published measurements of post-quantum IKEv2. All studies measure only the establishment of the first IKE SA (and Child SA); this thesis also measures all rekeys and reauthentication.}
     \label{tab:relwork}
     \scriptsize
     \begin{tabular}{| p{0.18\linewidth} | p{0.47\linewidth} | p{0.25\linewidth} |} \hline
@@ -411,58 +220,14 @@ the author.
 % full texts via the university library.
 % TODO: verify the PQ.06 row against Sections 6.2 and 7 of the document.
 
-On reliable links, the cost of hybrid key exchange is small. On a Cortex-M4F
-microcontroller, P-384 + ML-KEM-768 added 98.2~ms (2.9\,\%) to a mean
-establishment time of about 3.4~s~\cite{bahaaeldin2026}. Once packets are lost, the picture changes. At
-8\,\% loss, the 95th percentile of data transmitted during setup grows from
-25.6~kB (classical) to 1.3~MB (post-quantum)~\cite{twardokus2025}. The authors
-attribute this to the full-message retransmission of IKEv2 over UDP combined
-with the many fragments produced under RFC~9242 and RFC~9370
-(Section~\ref{sec:sota-frag}). In post-quantum TLS, loss above roughly
-3--5\,\% likewise slows down handshakes that span many packets~\cite{paquin2020}.
-For X25519 + ML-KEM-768, the mean hybrid
-handshake grows from 11.7~ms without loss to 58.8~ms at 1\,\% and 582~ms at
-10\,\% loss~\cite{rahul2026}. Several authors therefore propose changes to the
-standard mechanism. He et al.\ add selective retransmission of IKE fragments and
-report more than 60\,\% less additional transmission under loss~\cite{he2025}.
-Rahul et al.\ send the classical and post-quantum keys as one composite key over
-TCP while ESP stays on UDP, which is 20--30\,\% faster than hybrid key exchange
-at 1--10\,\% loss~\cite{rahul2026}. These proposals are not
-standardised, but they indicate that the cost lies in round trips and
-fragmentation rather than in computation.
+On reliable links, the cost of hybrid key exchange is small. On a Cortex-M4F microcontroller, P-384 + ML-KEM-768 added 98.2~ms (2.9\,\%) to a mean establishment time of about 3.4~s~\cite{bahaaeldin2026}. Once packets are lost, the picture changes. At 8\,\% loss, the 95th percentile of data transmitted during setup grows from 25.6~kB (classical) to 1.3~MB (post-quantum)~\cite{twardokus2025}. The authors attribute this to the full-message retransmission of IKEv2 over UDP combined with the many fragments produced under RFC~9242 and RFC~9370 (Section~\ref{sec:sota-frag}). In post-quantum TLS, loss above roughly 3--5\,\% likewise slows down handshakes that span many packets~\cite{paquin2020}. For X25519 + ML-KEM-768, the mean hybrid handshake grows from 11.7~ms without loss to 58.8~ms at 1\,\% and 582~ms at 10\,\% loss~\cite{rahul2026}. Several authors therefore propose changes to the standard mechanism. He et al.\ add selective retransmission of IKE fragments and report more than 60\,\% less additional transmission under loss~\cite{he2025}. Rahul et al.\ send the classical and post-quantum keys as one composite key over TCP while ESP stays on UDP, which is 20--30\,\% faster than hybrid key exchange at 1--10\,\% loss~\cite{rahul2026}. These proposals are not standardised, but they indicate that the cost lies in round trips and fragmentation rather than in computation.
 
 \paragraph{Constrained and IoT deployments.}
 \label{sec:sota-iot}
-On the ARM Cortex-M4, the reference platform of the pqm4 benchmark, a complete
-ML-KEM-768 key exchange takes about two million cycles and a few kilobytes of
-stack~\cite{pqm4,pqm4bench}, so computation is not the main obstacle. The
-smallest constrained devices~\cite{rfc7228} cannot run a full IKEv2/IPsec stack,
-so a gateway, typically an ARM single-board computer, connects them to a
-back-end. Gateways are often connected over cellular
-IoT links such as LTE-M and NB-IoT, with round-trip times (RTT) of hundreds of
-milliseconds to seconds, low bandwidth, packet loss and sometimes a reduced MTU. Every additional round trip in Table~\ref{tab:rtt} then costs one such RTT.
+On the ARM Cortex-M4, the reference platform of the pqm4 benchmark, a complete ML-KEM-768 key exchange takes about two million cycles and a few kilobytes of stack~\cite{pqm4,pqm4bench}, so computation is not the main obstacle. The smallest constrained devices~\cite{rfc7228} cannot run a full IKEv2/IPsec stack, so a gateway, typically an ARM single-board computer, connects them to a back-end. Gateways are often connected over cellular IoT links such as LTE-M and NB-IoT, with round-trip times (RTT) of hundreds of milliseconds to seconds, low bandwidth, packet loss and sometimes a reduced MTU. Every additional round trip in Table~\ref{tab:rtt} then costs one such RTT.
 % TODO: cite 3GPP / operator figures for latency, bandwidth and MTU; the same
 % sources define the network profiles in Chapter 5.
-Gateways also remain in the field for many years. By Mosca's
-inequality~\cite{mosca2018}, data is at risk whenever $x + y > z$, where $x$ is
-the time it must remain confidential, $y$ the time needed to migrate and $z$ the
-time until a CRQC exists. Crypto-agility, meaning that the key exchange can be replaced by a software
-update, is therefore a prerequisite for IoT.
+Gateways also remain in the field for many years. By Mosca's inequality~\cite{mosca2018}, data is at risk whenever $x + y > z$, where $x$ is the time it must remain confidential, $y$ the time needed to migrate and $z$ the time until a CRQC exists. Crypto-agility, meaning that the key exchange can be replaced by a software update, is therefore a prerequisite for IoT.
 
 \paragraph{Research gap.}
-First, all the IKEv2 studies in Table~\ref{tab:relwork} measure only the
-\emph{initial} establishment of an SA. Bahaa-Eldin et al.\ exclude rekeying~\cite{bahaaeldin2026}, and Minimal IKE does
-not support it~\cite{dezuane2026}. Yet a long-lived tunnel performs the procedures of
-Table~\ref{tab:rtt} many times, and under RFC~9370 each of them gains a round
-trip and fragmented messages.
-Second, the studies place ML-KEM either in \texttt{IKE\_SA\_INIT} or in
-\texttt{IKE\_INTERMEDIATE}. To the author's knowledge, none compares the two
-placements for all three parameter sets in the same implementation, although
-the placement decides whether a message can be fragmented at the IKE layer
-(Section~\ref{sec:sota-mlkem}). Third, the closest study~\cite{twardokus2025} changes the key exchange and the
-authentication at the same time and compares against MODP-2048, and Rahul et
-al.\ compare post-quantum variants only, so neither isolates the cost of hybrid
-key exchange against a modern classical baseline. Finally, to the author's knowledge, no study emulates the long RTT, low
-bandwidth and reduced MTU of cellular IoT links, or a path that drops IP
-fragments. This thesis addresses these four points
-(Chapter~\ref{sec:analysis}).
+First, all the IKEv2 studies in Table~\ref{tab:relwork} measure only the \emph{initial} establishment of an SA. Bahaa-Eldin et al.\ exclude rekeying~\cite{bahaaeldin2026}, and Minimal IKE does not support it~\cite{dezuane2026}. Yet a long-lived tunnel performs the procedures of Table~\ref{tab:rtt} many times, and under RFC~9370 each of them gains a round trip and fragmented messages. Second, the studies place ML-KEM either in \texttt{IKE\_SA\_INIT} or in \texttt{IKE\_INTERMEDIATE}. To the author's knowledge, none compares the two placements for all three parameter sets in the same implementation, although the placement decides whether a message can be fragmented at the IKE layer (Section~\ref{sec:sota-mlkem}). Third, the closest study~\cite{twardokus2025} changes the key exchange and the authentication at the same time and compares against MODP-2048, and Rahul et al.\ compare post-quantum variants only, so neither isolates the cost of hybrid key exchange against a modern classical baseline. Finally, to the author's knowledge, no study emulates the long RTT, low bandwidth and reduced MTU of cellular IoT links, or a path that drops IP fragments. This thesis addresses these four points (Chapter~\ref{sec:analysis}).

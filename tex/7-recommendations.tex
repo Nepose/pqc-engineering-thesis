@@ -2,126 +2,44 @@
 \section{Recommendations for migrating IPsec VPNs to post-quantum cryptography}
 \label{sec:reco}
 
-\placeholder{Recommendations for operators of IPsec VPNs in regulated financial
-institutions and IoT deployments, derived from the results in
-Section~\ref{sec:results}.}
+\placeholder{Recommendations for operators of IPsec VPNs in regulated financial institutions and IoT deployments, derived from the results in Section~\ref{sec:results}.}
 
 \subsection{Regulatory and organisational context}
 \label{sec:reco-context}
-Directive (EU) 2022/2555 (NIS2)~\cite{nis2} sets cybersecurity obligations
-for essential and important entities in sectors that include banking and
-financial market infrastructures. Member states had to transpose it by
-17~October~2024. Article~21(2)(h) lists policies and procedures regarding the
-use of cryptography among the required risk-management measures, but NIS2 does
-not name algorithms. Under Article~4, a sector-specific Union act with at least
-equivalent requirements applies instead. Regulation (EU) 2022/2554
-(DORA)~\cite{dora}, applicable since 17~January~2025, is such an act for
-financial entities (Article~1(2)). Its regulatory technical standards on ICT
-risk management~\cite{dorarts} require a policy on encryption and cryptographic
-controls that covers data in transit and network connections and provides for
-updating the cryptographic technology \emph{on the basis of developments in
-cryptanalysis} (Article~6(4)). Neither act mentions quantum computing
-explicitly, but this obligation applies directly to the quantum threat
-(Section~\ref{sec:sota-quantum}).
+Directive (EU) 2022/2555 (NIS2)~\cite{nis2} sets cybersecurity obligations for essential and important entities in sectors that include banking and financial market infrastructures. Member states had to transpose it by 17~October~2024. Article~21(2)(h) lists policies and procedures regarding the use of cryptography among the required risk-management measures, but NIS2 does not name algorithms. Under Article~4, a sector-specific Union act with at least equivalent requirements applies instead. Regulation (EU) 2022/2554 (DORA)~\cite{dora}, applicable since 17~January~2025, is such an act for financial entities (Article~1(2)). Its regulatory technical standards on ICT risk management~\cite{dorarts} require a policy on encryption and cryptographic controls that covers data in transit and network connections and provides for updating the cryptographic technology \emph{on the basis of developments in cryptanalysis} (Article~6(4)). Neither act mentions quantum computing explicitly, but this obligation applies directly to the quantum threat (Section~\ref{sec:sota-quantum}).
 
-In Poland, NIS2 is transposed by amending the Act of 5~July~2018 on the
-National Cybersecurity System (UKSC)~\cite{uksc}. The amending act of
-23~January~2026~\cite{uksc2026} was published on 2~March~2026 and entered
-into force one month later. For key and important entities (in NIS2 terms, essential and important
-entities) in the banking and
-financial market infrastructure sectors, the new Article~8i reflects the
-precedence of DORA: the provisions on the information security management
-system and on reporting serious incidents do not apply to them, apart from an
-explicitly listed set of provisions. For a bank, the technical requirements on
-cryptography therefore come primarily from DORA and its standards.
+In Poland, NIS2 is transposed by amending the Act of 5~July~2018 on the National Cybersecurity System (UKSC)~\cite{uksc}. The amending act of 23~January~2026~\cite{uksc2026} was published on 2~March~2026 and entered into force one month later. For key and important entities (in NIS2 terms, essential and important entities) in the banking and financial market infrastructure sectors, the new Article~8i reflects the precedence of DORA: the provisions on the information security management system and on reporting serious incidents do not apply to them, apart from an explicitly listed set of provisions. For a bank, the technical requirements on cryptography therefore come primarily from DORA and its standards.
 % TODO: have the description of art. 8i checked by someone with legal
 % background; keep it descriptive.
 
-None of these acts sets a date for post-quantum migration. The EU coordinated
-implementation roadmap~\cite{euPqcRoadmap}, published in June 2025, asks member
-states to define national roadmaps by the end of 2026, to migrate high-risk use
-cases by the end of 2030 and to complete the transition by 2035. BSI aligns its
-guideline with this horizon~\cite{bsiTr02102}. In the United States, NIST IR~8547
-deprecates quantum-vulnerable public-key algorithms after 2030 and disallows
-them after 2035~\cite{nistir8547}. Because VPN key exchange is exposed to HNDL,
-VPNs that carry long-lived confidential data are natural candidates for the
-high-risk category.
+None of these acts sets a date for post-quantum migration. The EU coordinated implementation roadmap~\cite{euPqcRoadmap}, published in June 2025, asks member states to define national roadmaps by the end of 2026, to migrate high-risk use cases by the end of 2030 and to complete the transition by 2035. BSI aligns its guideline with this horizon~\cite{bsiTr02102}. In the United States, NIST IR~8547 deprecates quantum-vulnerable public-key algorithms after 2030 and disallows them after 2035~\cite{nistir8547}. Because VPN key exchange is exposed to HNDL, VPNs that carry long-lived confidential data are natural candidates for the high-risk category.
 
 \subsection{Cryptographic inventory and prioritisation}
 \label{sec:reco-inventory}
-\placeholder{How to inventory IPsec tunnels and their algorithms; prioritising
-tunnels by required confidentiality lifetime of the data (HNDL exposure).}
+\placeholder{How to inventory IPsec tunnels and their algorithms; prioritising tunnels by required confidentiality lifetime of the data (HNDL exposure).}
 
 \subsection{Configuration recommendations}
 \label{sec:reco-config}
-\placeholder{Recommended hybrid combinations and parameter sets, rekeying policy
-given the measured cost, IKE fragmentation settings.}
+\placeholder{Recommended hybrid combinations and parameter sets, rekeying policy given the measured cost, IKE fragmentation settings.}
 
 \paragraph{Post-quantum preshared keys as a second foundation.}
 \label{sec:reco-ppk}
-Every post-quantum configuration measured in this thesis rests on a single
-assumption, the hardness of Module-LWE. A hybrid with X25519 protects against
-a classical break of ML-KEM, but not against a quantum one: a quantum computer
-able to break ML-KEM also breaks X25519 (Section~\ref{sec:sota-quantum}). In
-November 2026 a quantum algorithm was reported that solves Module-LWE in
-quasi-polynomial time for every fixed module rank. A review group of
-cryptographers assessed it as vastly more expensive than the best known
-attacks on the standardised ML-KEM parameters, and recommended continuing the
-transition, choosing the highest security level an application can support,
-combining schemes built on different mathematical foundations, and designing
-systems so that schemes can be replaced quickly~\cite{cirg2026}.
+Every post-quantum configuration measured in this thesis rests on a single assumption, the hardness of Module-LWE. A hybrid with X25519 protects against a classical break of ML-KEM, but not against a quantum one: a quantum computer able to break ML-KEM also breaks X25519 (Section~\ref{sec:sota-quantum}). In November 2026 a quantum algorithm was reported that solves Module-LWE in quasi-polynomial time for every fixed module rank. A review group of cryptographers assessed it as vastly more expensive than the best known attacks on the standardised ML-KEM parameters, and recommended continuing the transition, choosing the highest security level an application can support, combining schemes built on different mathematical foundations, and designing systems so that schemes can be replaced quickly~\cite{cirg2026}.
 
-Released IKEv2 implementations offer one mechanism with a different foundation:
-the post-quantum preshared key (PPK) of RFC~8784~\cite{rfc8784}, whose
-security rests only on symmetric primitives. Release~6.1.0 of strongSwan implements it
-(the \texttt{swanctl} options \texttt{ppk\_id} and \texttt{ppk\_required}); it
-does not implement the later mixing of a PPK into \texttt{IKE\_INTERMEDIATE}
-defined in RFC~9867~\cite{rfc9867}. Configured on top of a hybrid, for example
-H768 with a PPK, the keys of the Child SAs stay secret as long as either
-ML-KEM or the PPK remains unbroken. An operator who adopts it should observe
-the following:
+Released IKEv2 implementations offer one mechanism with a different foundation: the post-quantum preshared key (PPK) of RFC~8784~\cite{rfc8784}, whose security rests only on symmetric primitives. Release~6.1.0 of strongSwan implements it (the \texttt{swanctl} options \texttt{ppk\_id} and \texttt{ppk\_required}); it does not implement the later mixing of a PPK into \texttt{IKE\_INTERMEDIATE} defined in RFC~9867~\cite{rfc9867}. Configured on top of a hybrid, for example H768 with a PPK, the keys of the Child SAs stay secret as long as either ML-KEM or the PPK remains unbroken. An operator who adopts it should observe the following:
 \begin{itemize}
-    \item \textbf{It protects keys, not the handshake.} RFC~8784 mixes the PPK
-    into $SK_d$, $SK_{pi}$ and $SK_{pr}$ only. The keys that encrypt
-    \texttt{IKE\_AUTH} come from the key exchange alone, so an attacker who
-    breaks the key exchange learns the peer identities and the negotiated
-    parameters (RFC~8784, Section~6). Under a hybrid, these remain protected
-    by ML-KEM; under a classical key exchange with a PPK, they do not.
-    \item \textbf{Entropy.} The PPK should carry at least 256~bits of entropy,
-    giving about 128~bits of security against Grover's algorithm; a PPK
-    derived from a password or another low-entropy source is not secure
-    (RFC~8784, Section~6). The PRF, encryption and integrity transforms must
-    use 256-bit keys for the same reason.
-    \item \textbf{Mandatory, not optional.} If both peers treat the PPK as
-    optional and authenticate with signatures, an active attacker able to
-    forge signatures can remove the \texttt{USE\_PPK} notification and
-    downgrade the exchange. RFC~8784 therefore recommends deploying it as
-    optional first and making it mandatory once every peer has it
-    (Sections~4 and~6); in strongSwan this is \texttt{ppk\_required = yes}.
-    \item \textbf{One key per pair of peers.} A PPK shared by a group is not
-    recommended, because its leak reveals all communication in the group
-    (RFC~8784, Section~5.2.2).
-    \item \textbf{Static keys.} RFC~8784 defines no rotation and leaves
-    distribution out of scope (Sections~5.1 and~5.2.1). A leaked PPK exposes
-    recorded traffic to the same extent as if no PPK had been used: under a
-    hybrid, security falls back to ML-KEM, not to nothing. Distribution,
-    storage and rotation become an operational process with its own
-    inventory and audit trail.
+    \item \textbf{It protects keys, not the handshake.} RFC~8784 mixes the PPK into $SK_d$, $SK_{pi}$ and $SK_{pr}$ only. The keys that encrypt \texttt{IKE\_AUTH} come from the key exchange alone, so an attacker who breaks the key exchange learns the peer identities and the negotiated parameters (RFC~8784, Section~6). Under a hybrid, these remain protected by ML-KEM; under a classical key exchange with a PPK, they do not.
+    \item \textbf{Entropy.} The PPK should carry at least 256~bits of entropy, giving about 128~bits of security against Grover's algorithm; a PPK derived from a password or another low-entropy source is not secure (RFC~8784, Section~6). The PRF, encryption and integrity transforms must use 256-bit keys for the same reason.
+    \item \textbf{Mandatory, not optional.} If both peers treat the PPK as optional and authenticate with signatures, an active attacker able to forge signatures can remove the \texttt{USE\_PPK} notification and downgrade the exchange. RFC~8784 therefore recommends deploying it as optional first and making it mandatory once every peer has it (Sections~4 and~6); in strongSwan this is \texttt{ppk\_required = yes}.
+    \item \textbf{One key per pair of peers.} A PPK shared by a group is not recommended, because its leak reveals all communication in the group (RFC~8784, Section~5.2.2).
+    \item \textbf{Static keys.} RFC~8784 defines no rotation and leaves distribution out of scope (Sections~5.1 and~5.2.1). A leaked PPK exposes recorded traffic to the same extent as if no PPK had been used: under a hybrid, security falls back to ML-KEM, not to nothing. Distribution, storage and rotation become an operational process with its own inventory and audit trail.
 \end{itemize}
-A PPK adds notification payloads to the existing exchanges but no extra
-exchange; its cost was not measured in this thesis. Pre-distributed keys make
-it a fit for site-to-site tunnels with few peers and a long confidentiality
-lifetime of the protected data, such as links between data centres or
-operator backhaul. It does not fit large remote-access or IoT populations,
-where the number of keys grows with the number of peer pairs.
+A PPK adds notification payloads to the existing exchanges but no extra exchange; its cost was not measured in this thesis. Pre-distributed keys make it a fit for site-to-site tunnels with few peers and a long confidentiality lifetime of the protected data, such as links between data centres or operator backhaul. It does not fit large remote-access or IoT populations, where the number of keys grows with the number of peer pairs.
 
 \subsection{Network and vendor readiness}
 \label{sec:reco-readiness}
-\placeholder{Vendor support for RFC 9370, RFC 9242, RFC 7383 and ML-KEM;
-handling of fragmented UDP 500/4500 by firewalls and NAT devices;
-constraints of IoT gateways.}
+\placeholder{Vendor support for RFC 9370, RFC 9242, RFC 7383 and ML-KEM; handling of fragmented UDP 500/4500 by firewalls and NAT devices; constraints of IoT gateways.}
 
 \subsection{Migration plan and verification}
 \label{sec:reco-plan}
-\placeholder{Phased rollout, interoperability testing, monitoring of handshake
-failures and fragment loss, fallback strategy.}
+\placeholder{Phased rollout, interoperability testing, monitoring of handshake failures and fragment loss, fallback strategy.}
