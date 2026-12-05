@@ -55,8 +55,65 @@ tunnels by required confidentiality lifetime of the data (HNDL exposure).}
 \subsection{Configuration recommendations}
 \label{sec:reco-config}
 \placeholder{Recommended hybrid combinations and parameter sets, rekeying policy
-given the measured cost, IKE fragmentation settings, PPK as an interim measure
-where ML-KEM is not yet available.}
+given the measured cost, IKE fragmentation settings.}
+
+\paragraph{Post-quantum preshared keys as a second foundation.}
+\label{sec:reco-ppk}
+Every post-quantum configuration measured in this thesis rests on a single
+assumption, the hardness of Module-LWE. A hybrid with X25519 protects against
+a classical break of ML-KEM, but not against a quantum one: a quantum computer
+able to break ML-KEM also breaks X25519 (Section~\ref{sec:sota-quantum}). In
+November 2026 a quantum algorithm was reported that solves Module-LWE in
+quasi-polynomial time for every fixed module rank. A review group of
+cryptographers assessed it as vastly more expensive than the best known
+attacks on the standardised ML-KEM parameters, and recommended continuing the
+transition, choosing the highest security level an application can support,
+combining schemes built on different mathematical foundations, and designing
+systems so that schemes can be replaced quickly~\cite{cirg2026}.
+
+Released IKEv2 implementations offer one mechanism with a different foundation:
+the post-quantum preshared key (PPK) of RFC~8784~\cite{rfc8784}, whose
+security rests only on symmetric primitives. Release~6.1.0 of strongSwan implements it
+(the \texttt{swanctl} options \texttt{ppk\_id} and \texttt{ppk\_required}); it
+does not implement the later mixing of a PPK into \texttt{IKE\_INTERMEDIATE}
+defined in RFC~9867~\cite{rfc9867}. Configured on top of a hybrid, for example
+H768 with a PPK, the keys of the Child SAs stay secret as long as either
+ML-KEM or the PPK remains unbroken. An operator who adopts it should observe
+the following:
+\begin{itemize}
+    \item \textbf{It protects keys, not the handshake.} RFC~8784 mixes the PPK
+    into $SK_d$, $SK_{pi}$ and $SK_{pr}$ only. The keys that encrypt
+    \texttt{IKE\_AUTH} come from the key exchange alone, so an attacker who
+    breaks the key exchange learns the peer identities and the negotiated
+    parameters (RFC~8784, Section~6). Under a hybrid, these remain protected
+    by ML-KEM; under a classical key exchange with a PPK, they do not.
+    \item \textbf{Entropy.} The PPK should carry at least 256~bits of entropy,
+    giving about 128~bits of security against Grover's algorithm; a PPK
+    derived from a password or another low-entropy source is not secure
+    (RFC~8784, Section~6). The PRF, encryption and integrity transforms must
+    use 256-bit keys for the same reason.
+    \item \textbf{Mandatory, not optional.} If both peers treat the PPK as
+    optional and authenticate with signatures, an active attacker able to
+    forge signatures can remove the \texttt{USE\_PPK} notification and
+    downgrade the exchange. RFC~8784 therefore recommends deploying it as
+    optional first and making it mandatory once every peer has it
+    (Sections~4 and~6); in strongSwan this is \texttt{ppk\_required = yes}.
+    \item \textbf{One key per pair of peers.} A PPK shared by a group is not
+    recommended, because its leak reveals all communication in the group
+    (RFC~8784, Section~5.2.2).
+    \item \textbf{Static keys.} RFC~8784 defines no rotation and leaves
+    distribution out of scope (Sections~5.1 and~5.2.1). A leaked PPK exposes
+    recorded traffic to the same extent as if no PPK had been used: under a
+    hybrid, security falls back to ML-KEM, not to nothing. Distribution,
+    storage and rotation become an operational process with its own
+    inventory and audit trail.
+\end{itemize}
+A PPK adds notification payloads to the existing exchanges but no extra
+exchange; its cost was not measured in this thesis. Pre-distributed keys make
+it a fit for site-to-site tunnels with few peers and a long confidentiality
+lifetime of the protected data, such as links between data centres or
+operator backhaul. It does not fit large remote-access or IoT populations,
+where the number of keys grows with the number of peer pairs.
 
 \subsection{Network and vendor readiness}
 \label{sec:reco-readiness}
