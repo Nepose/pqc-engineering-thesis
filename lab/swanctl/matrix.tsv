@@ -1,6 +1,5 @@
-# Configuration matrix (thesis §4.2), tab-separated. Only the key exchange varies.
+# Configuration matrix (thesis Section 3.5), tab-separated. Only the key exchange varies.
 # "ke1_" = additional key exchange (RFC 9370), carried in IKE_INTERMEDIATE.
-# TODO: the classical group of the hybrids awaits the supervisor's answer.
 #id	ke	role
 c1	x25519	classical baseline
 c2	ecp256	optional legacy/compliance baseline
