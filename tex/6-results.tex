@@ -2,21 +2,86 @@
 \section{Results and analysis}
 \label{sec:results}
 
+% ---------------------------------------------------------------------------
+% Writing pattern for every result in this chapter (comments only, not printed)
+%
+% One paragraph per result, in this order:
+%   1. Finding. One sentence with the number: what, for which configurations,
+%      on which profile. "On the LAN, H768 established in a median of <x> ms
+%      (p95 <y> ms), <z> ms more than P768."
+%   2. Evidence. The table or figure that holds it, with N runs, median and
+%      p95 (or IQR), and the share of runs that established. Raw data path and
+%      the commit of the scripts go in the table caption or a footnote.
+%   3. Expected effect. Name the expected effect of Section
+%      \ref{sec:analysis-hypotheses} by its title and say whether the result
+%      confirms it, refutes it, or confirms it only in part.
+%   4. Mechanism. Why, in protocol terms: which exchange, which message,
+%      how many IKE or IP fragments, which retransmission timer.
+%   5. Consequence. What follows for an operator; point to the subsection of
+%      Chapter \ref{sec:reco} that uses it.
+%
+% Rules:
+%   - Every number comes from a report under results/ or from analysis/;
+%     single functional runs (L3-L5) may illustrate a mechanism but never
+%     stand in for a measured median.
+%   - Medians and p95/IQR, not means. State N in every table.
+%   - Same configuration order everywhere: C1, P512, P768, P1024, H512, H768,
+%     H1024. Same profile names as Section \ref{sec:method-scenarios}.
+%   - Failures are results: report how many runs failed and why, do not drop
+%     them silently.
+%
+% Table layout for establishment and rekeying (copy, rename label, fill in):
+%
+% \begin{table}[ht]
+%     \centering
+%     \footnotesize
+%     \caption{<Scenario> on the <profile> profile, $N=<n>$ runs per
+%     configuration. Time from the first \texttt{IKE\_SA\_INIT} request to the
+%     last \texttt{IKE\_AUTH} response on \texttt{pqc-wan}; bytes are IP bytes
+%     of all IKE messages. Data: \texttt{results/<path>}, scripts at commit
+%     \texttt{<hash>}.}
+%     \label{tab:res-<scenario>-<profile>}
+%     \begin{tabular}{| l | r | r | r | r | r | r | r |} \hline
+%         ID & Est. & Median [ms] & p95 [ms] & IKE B & IKE frag. & IP frag. & CPU [ms] \\ \hline\hline
+%         C1    &  /  &  &  &  &  &  &  \\ \hline
+%         P512  &  /  &  &  &  &  &  &  \\ \hline
+%         P768  &  /  &  &  &  &  &  &  \\ \hline
+%         P1024 &  /  &  &  &  &  &  &  \\ \hline
+%         H512  &  /  &  &  &  &  &  &  \\ \hline
+%         H768  &  /  &  &  &  &  &  &  \\ \hline
+%         H1024 &  /  &  &  &  &  &  &  \\ \hline
+%     \end{tabular}
+% \end{table}
+%
+% "Est." = established runs / all runs. For constrained profiles add a column
+% with the number of retransmissions.
+% ---------------------------------------------------------------------------
+
 \subsection{Initial security association establishment}
 \label{sec:results-initial}
 \placeholder{Results for classical vs hybrid configurations.}
+% Expected effects to answer here: "Establishment: messages and bytes",
+% "Establishment: size limits", "Establishment: time and CPU".
 
 \subsection{Rekeying and reauthentication}
 \label{sec:results-rekey}
 \placeholder{Results per rekeying procedure.}
+% Expected effect: "Rekeying". Child SA rekey without KE is the control:
+% if it differs between configurations, look for a measurement fault first.
 
 \subsection{Constrained platforms and IoT link profiles}
 \label{sec:results-network}
 \placeholder{Behaviour under emulated IoT links (delay, loss, rate, reduced
 MTU), on a fragment-dropping path and with a resource-limited initiator;
 conditions under which establishment fails.}
+% Expected effect: "Constrained links". Report the measured RTT of each
+% profile next to the nominal one (netem on pqc-wan adds about 5 ms per
+% direction, see the L0 report).
 
 \subsection{Discussion}
 \label{sec:results-discussion}
 \placeholder{Interpretation, comparison with related work (Section~\ref{sec:sota-impl}),
 threats to validity.}
+% One paragraph per expected effect: confirmed / refuted / partly. Then the
+% comparison with Table tab:relwork. Then threats to validity: virtualisation
+% noise, one implementation, emulated links, peers sharing one CPU.
