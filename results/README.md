@@ -9,7 +9,7 @@ Measurement data. **Raw data is never overwritten or edited.**
 | `results/l2/` | Peer clones: identical binaries, addressing, path through `pqc-wan` | yes |
 | `results/tunnel/` | Reports of `lab/checks/tunnel-check.sh`: one configuration end to end, decoded IKE exchanges | yes |
 | `results/raw/tunnel/<run>/` | pcaps, session keys and charon logs behind each tunnel report | **no**: the keys decrypt the captures |
-| `results/raw/<batch>/` | One directory per measurement batch: run records, pcaps, daemon logs, `batch.json` (configuration IDs, network profile, scenario, commit of the scripts, host and VM specs) | **no** (ignored) until a size and archiving decision is made |
+| `results/raw/<scenario>/<batch>/` | One directory per measurement batch (`lab/measure/batch.sh`): `runs.jsonl` (one record per run), pcaps, daemon logs, `batch.json` (configuration, network profile, scenario, daemon mode, commit of the scripts, versions, clock offsets) | **no** (ignored) until a size and archiving decision is made |
 
 Before every batch:
 - stop all non-lab VMs and heavy host processes (`lab/lima/lab.sh status` warns about them);
