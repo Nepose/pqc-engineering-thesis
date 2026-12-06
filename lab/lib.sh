@@ -30,7 +30,7 @@ networkd_dropin() {
 # Package versions of the lab VMs for the report headers, run on the host by a check that
 # defines vm(). strongSwan is built from source and reported separately (swanctl --version).
 PEER_VERSIONS='printf "kernel %s" "$(uname -r)"; dpkg-query -W -f=", \${Package} \${Version}" libc6 libssl3t64'
-WAN_VERSIONS='printf "kernel %s" "$(uname -r)"; dpkg-query -W -f=", \${Package} \${Version}" iproute2 tcpdump tshark'
+WAN_VERSIONS='printf "kernel %s%s" "$(uname -r)" "$(grep -qw nohlt /proc/cmdline && echo " (nohlt)")"; dpkg-query -W -f=", \${Package} \${Version}" iproute2 tcpdump tshark'
 print_versions() {
     local ini resp wan
     ini="$(vm pqc-ini "$PEER_VERSIONS")"

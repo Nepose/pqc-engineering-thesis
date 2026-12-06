@@ -43,6 +43,16 @@ for ifc in "$left" "$right"; do
     done
 done
 
+# An idle vCPU halts, and under the hypervisor it wakes up late: netem then added 2-9 ms
+# per direction to the configured delay. "nohlt" makes the idle loop poll instead, so the
+# router releases packets on time. Only here: on the peers it changed nothing (step L7).
+grub_dropin=/etc/default/grub.d/99-pqc-idle-poll.cfg
+if [ ! -f "$grub_dropin" ]; then
+    echo 'GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT nohlt"' > "$grub_dropin"
+    update-grub 2>/dev/null
+fi
+grep -qw nohlt /proc/cmdline || warn "idle polling not active yet: restart pqc-wan (limactl stop/start)"
+
 install -d -m 755 "$LAB_STATE_DIR"
 printf 'WAN_LEFT_IF=%s\nWAN_RIGHT_IF=%s\n' "$left" "$right" > "$LAB_STATE_DIR/wan-ifaces.env"
 info "interfaces recorded in $LAB_STATE_DIR/wan-ifaces.env (used by profiles/apply.sh)"

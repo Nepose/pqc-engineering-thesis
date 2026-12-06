@@ -121,11 +121,13 @@ net_check_peer() {
 cmd_net_check() {
     local bad=0 out ip
     if running pqc-wan; then
-        out="$(vm_root pqc-wan sh -c 'ip -4 -o addr show; echo FORWARD $(sysctl -n net.ipv4.ip_forward)')"
+        out="$(vm_root pqc-wan sh -c 'ip -4 -o addr show; echo FORWARD $(sysctl -n net.ipv4.ip_forward); echo CMDLINE $(cat /proc/cmdline)')"
         for ip in "$WAN_LEFT_IP" "$WAN_RIGHT_IP"; do
             grep -q " $ip/" <<<"$out" || { warn "pqc-wan: lab address $ip missing"; bad=1; }
         done
         grep -q "^FORWARD 1" <<<"$out" || { warn "pqc-wan: IPv4 forwarding is off"; bad=1; }
+        grep -q "^CMDLINE .*\bnohlt\b" <<<"$out" \
+            || { warn "pqc-wan: idle polling (nohlt) not active, netem delays would overshoot; restart pqc-wan"; bad=1; }
     else
         warn "pqc-wan is not running"; bad=1
     fi

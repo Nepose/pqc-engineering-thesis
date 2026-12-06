@@ -2,7 +2,7 @@
 
 The test bed runs on a single laptop. It has three Linux VMs (Lima, Ubuntu 24.04 arm64) and strongSwan 6.x built from source with ML-KEM support. Thesis chapter 4 describes it, and appendix A lists its configuration.
 
-> **Status: L0–L4 validated on 2026-11-18, L5 on 2026-11-24, the L6 measurement client prototype on 2026-12-06** (reports in [results/](../results/)). L7 (profiles other than `lan`, `ltem` and `mtu1280`) is still a design.
+> **Status: L0–L4 validated on 2026-11-18, L5 on 2026-11-24, the L6 measurement client prototype and the L7 network profiles on 2026-12-06** (reports in [results/](../results/)). The IoT device profile (`profiles/iot-cgroup.sh`) is not yet verified.
 
 ## Topology
 
@@ -34,7 +34,7 @@ The test bed runs on a single laptop. It has three Linux VMs (Lima, Ubuntu 24.04
 | [provision/setup-peer.sh](provision/setup-peer.sh), [provision/setup-wan.sh](provision/setup-wan.sh) | Addressing, routing, LAN namespaces, forwarding without offloads | L2 |
 | [swanctl/](swanctl/) | Configuration matrix (C1, P512–P1024, H512–H1024), connection template, lab PKI | L3–L4 |
 | [profiles/](profiles/) | Network profiles on `pqc-wan` (LAN, LTE-M-like, NB-IoT-like, MTU 1280, fragment drop) and the IoT device profile on `pqc-ini` | L0, L7 |
-| [checks/](checks/) | `link-check.sh` (L0 criteria), `build-check.sh` (L1 criteria), `tunnel-check.sh` (one configuration end to end, L3–L4), `rekey-check.sh` (one rekeying procedure S2–S5, L5), `ike-table.sh` (decodes a capture on `pqc-wan`, with the session keys if given) | L0–L5 |
+| [checks/](checks/) | `link-check.sh` (L0 criteria), `build-check.sh` (L1 criteria), `tunnel-check.sh` (one configuration end to end, L3–L4), `rekey-check.sh` (one rekeying procedure S2–S5, L5), `ike-table.sh` (decodes a capture on `pqc-wan`, with the session keys if given), `profile-check.sh` (every network profile against its configured delay, rate, loss, MTU and fragment filter, L7) | L0–L7 |
 | [measure/](measure/) | Measurement client for scenario S1: `batch.sh` (host; one batch of one configuration), `peer.py` (on a peer; VICI set-up timing, charon CPU from the service cgroup, RSS), `pcap_stats.py` (on `pqc-wan`; per-exchange times, bytes, IKE and IP fragments per IKE SA, without keys), `join.py` (host; one record per run, validity, summary) | L6 |
 
 ## Build order
@@ -52,6 +52,7 @@ By hand, a configuration is activated with `sudo /opt/pqc-lab/swanctl/use.sh res
 | L4 hybrid and pure | `lab/checks/tunnel-check.sh h768`, then `p768`, `p1024` | the decoded capture shows IKE_INTERMEDIATE, the KE sizes, IKE fragments for the hybrid and IP fragments for P1024 |
 | L5 rekeying | `lab/checks/rekey-check.sh <id> s2` (Child SA rekey without KE), `s3` (with KE: `use.sh ... --pfs`), `s4` (IKE SA rekey), `s5` (reauthentication); for `c1`, `p768` and `h768` | every procedure visible in the decrypted pcap: S3 and S4 of a hybrid add one IKE_FOLLOWUP_KE per additional key exchange (RFC 9370 §2.2.4); a pure ML-KEM rekey stays in one IKE-fragmented CREATE_CHILD_SA |
 | L6 measurement client | `lab/lima/lab.sh sync`, then `lab/measure/batch.sh <id> [-n 30] [<profile> ...]` | one record per run in `results/raw/s1/<batch>/runs.jsonl`; the pcap totals equal those of `tunnel-check.sh` for the same configuration |
+| L7 network profiles | restart `pqc-wan` once after `lab.sh net` (idle polling, see Rules), then `lab/checks/profile-check.sh` | all checks PASS; the report in `results/l7/` holds the measured RTT, rate and loss of each profile for chapter 5 |
 
 ## Rules
 
@@ -61,4 +62,5 @@ By hand, a configuration is activated with `sudo /opt/pqc-lab/swanctl/use.sh res
 - **Pin and record versions.** Every version change is a commit to `lab.env` and a line in chapter 4. The OS packages do not change by themselves: `provision/freeze-packages.sh` (run by `lab.sh base` and the setup scripts) masks the apt timers and turns unattended-upgrades off, which is acceptable only because the lab is isolated. Every report header lists the kernel and the relevant package versions of each VM, and warns when the two peers differ. Upgrade by hand, between campaigns.
 - **Clocks.** NTP gets no answer through the `user-v2` networks, and a VM's clock stands still while the host sleeps. `lab/lima/lab.sh clock` sets every lab VM from the host clock; `tunnel-check.sh` does it before each run. Durations never mix clocks: they come from one pcap or one client.
 - **Network state.** The lab addresses, the routes via `pqc-wan` and the blackhole routes are also written as systemd-networkd drop-ins (`/etc/systemd/network/10-netplan-<if>.network.d/50-pqc-lab.conf`), so a restart of networkd keeps them. Without the drop-ins, networkd drops them as foreign on every restart; unattended-upgrades restarted it on 2026-11-19. `tunnel-check.sh` and `link-check.sh` first run `lab/lima/lab.sh net-check` and refuse to start without that state, because a run on a broken path still writes a plausible report. After a VM reboot, `lab/lima/lab.sh net` restores the state, including the namespaces.
+- **Router timing.** An idle vCPU halts, and the hypervisor wakes it up late: with `pqc-wan` idle, netem added 2–9 ms per direction to the configured delay (`ltem` 107 ms instead of 100), and the LAN RTT at 0.2 s intervals was 1.5 ms instead of 0.25 ms. `setup-wan.sh` therefore boots `pqc-wan` with `nohlt` (the idle loop polls), and `net-check` refuses to run without it. This keeps one host core busy. The peers stay as they are: polling there did not change S1 on LAN or `ltem` and kept four more host cores busy.
 - **Wireshark elsewhere.** The key files from `/var/lib/pqc-lab/wireshark` work in Wireshark 4.x after two adjustments, which `ike-table.sh` makes itself: AES-GCM entries in `esp_sa` need `NULL` authentication and the ICV length in the name, and with RFC 9370 the IKE table holds one line per key generation for the same SPIs, while Wireshark uses one line per SPI pair.
