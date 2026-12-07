@@ -205,7 +205,7 @@ jobs:
     env:
       # Set to the group URL once the hypothes.is review group exists
       # (https://web.hypothes.is -> groups), e.g. https://hypothes.is/groups/pqc-thesis.
-      HYPOTHESIS_GROUP_URL: ''
+      HYPOTHESIS_GROUP_URL: 'https://hypothes.is/groups/N6EirZGj/pqc-engineering-thesis'
     steps:
       - name: Download the review packet
         uses: actions/download-artifact@v8.0.2
