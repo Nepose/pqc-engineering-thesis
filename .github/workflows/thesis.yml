@@ -6,14 +6,23 @@
 # Review round: tag "review-N" builds main.pdf + a latexdiff PDF against the
 # previous review tag, keeps them as a workflow artifact for 90 days and publishes
 # them as a pre-release named "Review round N" (job "publish").
+# Commentable view: pushes to master and tags "review-N" also publish the built
+# PDF to GitHub Pages (job "pages"). latest/ follows master, review/<N>/ keeps
+# one stable URL per round; index.html links every PDF through
+# https://via.hypothes.is/, which serves it in pdf.js with the Hypothesis
+# annotation sidebar (comments anchor to the text of the PDF). Earlier rounds
+# are re-fetched from their releases, so each deployment republishes the whole
+# history. One-time setup: Settings -> Pages -> Source: GitHub Actions, and a
+# hypothes.is review group (its URL goes into HYPOTHESIS_GROUP_URL below).
 #
-# The workflow never pushes commits. Only the publish job may write, and only to
-# create the release of a review tag.
+# The workflow never pushes commits. Only the publish and pages jobs write, and
+# only to the release of a review tag and to Pages.
 name: thesis
 
 on:
   push:
-    branches: [master, lab-testbed]
+    # ci-testbed: the branch this workflow is developed on; drop it once merged.
+    branches: [master, lab-testbed, ci-testbed]
     tags: ['review-*', 'submission-*']
   pull_request:
     branches: [master]
@@ -153,8 +162,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          PAGES_BASE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
         run: |
           round="${TAG#review-}"
+          via="https://via.hypothes.is/$PAGES_BASE/review/$round/main.pdf"
           {
             echo "Review round ${round}, commit ${GITHUB_SHA::7}."
             echo
@@ -162,9 +173,106 @@ jobs:
             echo "- \`changes-since-*.pdf\` (if present): changes since the previous round, marked."
             echo "- \`SHA256SUMS\`: checksums of the PDFs."
             echo
-            echo "To comment: open the PDF in any reader (Acrobat Reader, Preview, Okular, a browser),"
-            echo "add highlights and notes, save, and send the file back by e-mail."
+            echo "To comment in the browser: open $via"
+            echo "(via.hypothes.is serves the PDF with an annotation sidebar; log in to"
+            echo "hypothes.is and pick the review group)."
+            echo "To comment offline: open the PDF in any reader (Acrobat Reader, Preview,"
+            echo "Okular, a browser), add highlights and notes, save, and send the file"
+            echo "back by e-mail."
           } > notes.md
           gh release create "$TAG" packet/*.pdf packet/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
             --title "Review round ${round}" --notes-file notes.md
+
+  # Commentable PDF view on GitHub Pages. master pushes refresh latest/, review
+  # tags add review/<N>/. The releases are the store: every deployment re-fetches
+  # the PDFs of all earlier rounds, so the history on Pages survives full-site
+  # replacements. Reviewers open the links through via.hypothes.is and annotate
+  # in the browser; annotations anchor to the text, not the URL, so threads
+  # usually survive the edits between rounds.
+  pages:
+    needs: build
+    if: github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/review-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+      contents: read          # re-fetch the PDFs of earlier rounds from the releases
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      # Set to the group URL once the hypothes.is review group exists
+      # (https://web.hypothes.is -> groups), e.g. https://hypothes.is/groups/pqc-thesis.
+      HYPOTHESIS_GROUP_URL: ''
+    steps:
+      - name: Download the review packet
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: thesis-${{ github.run_number }}
+          path: packet
+
+      - name: Assemble the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_BASE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+        run: |
+          set -eu
+          site=site
+          round=""
+          if [ "$GITHUB_REF_TYPE" = tag ]; then round="${GITHUB_REF_NAME#review-}"; fi
+          if [ -n "$round" ]; then
+            mkdir -p "$site/review/$round"
+            cp packet/main.pdf "$site/review/$round/main.pdf"
+          else
+            mkdir -p "$site/latest"
+            cp packet/main.pdf "$site/latest/main.pdf"
+          fi
+          # Earlier rounds from their releases (the store); the current round came
+          # from the artifact above, in parallel with the publish job. gh needs
+          # --repo because this job never checks out the repository.
+          for tag in $(gh release list --repo "$GITHUB_REPOSITORY" --json tagName --jq '.[].tagName | select(startswith("review-"))'); do
+            n="${tag#review-}"
+            [ "$n" = "$round" ] && continue
+            mkdir -p "$site/review/$n"
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'main.pdf' --dir "$site/review/$n" || true
+          done
+          # index.html: one row per document, raw link and annotated link each.
+          {
+            echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+            echo "<title>Thesis PDFs (${GITHUB_REPOSITORY})</title>"
+            echo '<style>body{font:16px/1.55 Georgia,serif;margin:2rem auto;max-width:42rem;color:#222;padding:0 1rem}h1{font-size:1.35rem}table{border-collapse:collapse;margin:1rem 0}td,th{padding:.35rem .9rem .35rem 0;text-align:left;vertical-align:top}a{color:#0645ad}small{color:#666;display:block;margin-top:1rem}</style>'
+            echo '</head><body>'
+            echo "<h1>${GITHUB_REPOSITORY}</h1>"
+            echo '<p>Thesis PDFs built by CI. The <em>open with comments</em> links serve the PDF through <a href="https://web.hypothes.is/">Hypothesis</a>: highlight text and comment in the browser, no download.</p>'
+            if [ -n "$HYPOTHESIS_GROUP_URL" ]; then
+              echo "<p>Comments live in the group <a href="${HYPOTHESIS_GROUP_URL}">${HYPOTHESIS_GROUP_URL}</a>; join it to see and reply to each other.</p>"
+            else
+              echo '<p>Log in at hypothes.is and pick the review group to see and reply to the comments of the others.</p>'
+            fi
+            echo '<table><tr><th>Document</th><th>Links</th></tr>'
+            row() {
+              echo "<tr><td>$1</td><td><a href=\"$2\">PDF</a> &middot; <a href=\"https://via.hypothes.is/$PAGES_BASE/$2\">open with comments</a></td></tr>"
+            }
+            if [ -f "$site/latest/main.pdf" ]; then row "Latest build (master)" "latest/main.pdf"; fi
+            for n in $(ls "$site/review" 2>/dev/null | sort -n); do
+              row "Review round $n" "review/$n/main.pdf"
+            done
+            echo '</table>'
+            echo '<small>latest/ is replaced on every push to master; review/&lt;N&gt;/ keeps one stable URL per round. Annotations anchor to the PDF text, so threads usually survive the edits between rounds.</small>'
+            echo '</body></html>'
+          } > "$site/index.html"
+          find "$site" -type f | sort
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v6.0.0
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: site
+
+      - name: Deploy
+        id: deploy
+        uses: actions/deploy-pages@v5.0.1
