@@ -59,9 +59,48 @@
 
 \subsection{Initial security association establishment}
 \label{sec:results-initial}
-\placeholder{Results for classical vs hybrid configurations.}
-% Expected effects to answer here: "Establishment: messages and bytes",
-% "Establishment: size limits", "Establishment: time and CPU".
+
+The measurements of this section come from scenario~S1 on the LAN profile. One campaign interleaved three batches of 100 runs per configuration, rotated so that every configuration ran early, in the middle and late. One warm-up run per batch preceded the measured runs and is excluded. Every measured run was valid: the intended proposal was negotiated and the capture was complete. Table~\ref{tab:res-s1-lan} lists the distributions, Figures~\ref{fig:res-s1-lan-time} and~\ref{fig:res-s1-lan-bytes} show the same data. The optional baseline C2 (P-256) stayed within 4\,\% of C1 on every metric and is left out of both.
+
+On the LAN, the wire handshake took a median of 2.03~ms for C1 and 5.31~ms for H1024. The client set-up, which adds the daemon and control-interface overhead, took 3.48~ms and 6.75~ms. This confirms the expected effect ``Establishment: time and CPU'': the cost grows with the parameter set, and a hybrid is slower than a pure configuration of the same level because it performs one more exchange. The initiator's CPU time grew from 1.53~ms (C1) to 3.11~ms (H1024), the responder's from 1.24~ms to 2.76~ms. Memory stayed flat: the daemon's resident set after establishment was 11.2--11.5~MiB in every configuration, and the peak of H1024 was 2.4\,\% above C1.
+
+The bytes confirm the expected effect ``Establishment: messages and bytes''. Pure configurations keep two exchanges and grow \texttt{IKE\_SA\_INIT}, from 260/293~B for C1 to 1816/1849~B for P1024. Hybrids keep the classical \texttt{IKE\_SA\_INIT} of 276/309~B and carry ML-KEM in \texttt{IKE\_INTERMEDIATE}; for H1024 its request and response measured 1762~B each. \texttt{IKE\_AUTH} was identical in every configuration, 816~B towards the responder and 744~B back, because only the key exchange varies. Figure~\ref{fig:res-s1-lan-bytes} stacks the same data by exchange.
+
+The expected effect ``Establishment: size limits'' is confirmed. P1024 exceeds the 1500-byte MTU in \texttt{IKE\_SA\_INIT} and was IP-fragmented in every run: four fragments on the left capture, two per direction. P768 fits into 1500 bytes, P512 into 1500 and 1280. The hybrids fragment inside IKE instead: H768 split its \texttt{IKE\_INTERMEDIATE} request into two IKE fragments and H1024 into four, so no message exceeded the MTU on the wire. H512 needed no fragmentation at all.
+
+One mechanism is visible in the gap between client set-up and wire handshake. For the classical and hybrid configurations the gap is constant at about 1.45~ms, the daemon and control-interface overhead. For the pure configurations it grows with the parameter set, to 2.80~ms for P1024, because ML-KEM \emph{KeyGen} runs before the first packet and is invisible on the wire.
+
+For an operator, the absolute times are small: every configuration establishes in a few milliseconds on an unimpaired path. What differs is what the constrained profiles of Section~\ref{sec:results-network} amplify: bytes, fragments and round trips. The configuration recommendations of Section~\ref{sec:reco-config} build on both.
+
+\begin{table}[!ht] \centering
+    \footnotesize
+    \caption{Initial establishment (scenario S1) on the LAN profile, $N=300$ runs per configuration in three interleaved batches. Time from the first \texttt{IKE\_SA\_INIT} request to the last \texttt{IKE\_AUTH} response on \texttt{pqc-wan}; bytes are IP bytes of all IKE messages; fragments counted on the left capture; CPU is the initiator's \texttt{charon} daemon. Data: \texttt{results/raw/s1/}, measurement scripts at commit \texttt{e399edd}.}
+    \label{tab:res-s1-lan}
+    \begin{tabular}{| l | r | r | r | r | r | r | r |} \hline
+        ID & Est. & Median [ms] & p95 [ms] & IKE B & IKE frag. & IP frag. & CPU [ms] \\ \hline\hline
+        C1    & 300/300 & 2.03 & 2.17 & 2113 & 0 & 0 & 1.53 \\ \hline
+        P512  & 300/300 & 2.30 & 2.44 & 3617 & 0 & 0 & 1.85 \\ \hline
+        P768  & 300/300 & 2.72 & 3.10 & 4321 & 0 & 0 & 2.27 \\ \hline
+        P1024 & 300/300 & 3.35 & 3.94 & 5225 & 0 & 4 & 2.85 \\ \hline
+        H512  & 300/300 & 3.20 & 3.32 & 3907 & 0 & 0 & 2.03 \\ \hline
+        H768  & 300/300 & 4.10 & 4.27 & 4708 & 2 & 0 & 2.47 \\ \hline
+        H1024 & 300/300 & 5.31 & 5.50 & 5669 & 4 & 0 & 3.11 \\ \hline
+    \end{tabular}
+\end{table}
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=\linewidth]{results-s1-lan-time}
+    \caption{Initial establishment time per configuration on the LAN profile, median with p5--p95 over $N=300$ runs. The wire handshake runs from the first \texttt{IKE\_SA\_INIT} request to the last \texttt{IKE\_AUTH} response; the client set-up from the initiate call to the first Child SA. Same data as Table~\ref{tab:res-s1-lan}.}
+    \label{fig:res-s1-lan-time}
+\end{figure}
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=\linewidth]{results-s1-lan-bytes}
+    \caption{IKE bytes per configuration on the LAN profile, stacked by exchange (median over $N=300$ runs). The notes give the IKE fragments of RFC~7383 and the IP fragments observed on the left capture. Same data as Table~\ref{tab:res-s1-lan}.}
+    \label{fig:res-s1-lan-bytes}
+\end{figure}
 
 \subsection{Rekeying and reauthentication}
 \label{sec:results-rekey}

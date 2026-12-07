@@ -26,6 +26,9 @@ build
 /results/raw/
 *.pem
 
+# analysis/: the virtual environment of runs.py and plots.py
+/analysis/.venv/
+
 # Default output folders of scripts/check-thesis.sh and scripts/make-diff.sh
 /build-ci/
 /build-diff/
