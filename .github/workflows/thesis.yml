@@ -183,9 +183,15 @@ jobs:
             echo "Okular, a browser), add highlights and notes, save, and send the file"
             echo "back by e-mail."
           } > notes.md
-          gh release create "$TAG" packet/*.pdf packet/SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
-            --title "Review round ${round}" --notes-file notes.md
+          # a re-run finds the release already there: replace its assets instead
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" packet/*.pdf packet/SHA256SUMS \
+              --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" packet/*.pdf packet/SHA256SUMS \
+              --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+              --title "Review round ${round}" --notes-file notes.md
+          fi
 
   # Commentable PDF view on GitHub Pages. master pushes refresh latest/, review
   # tags add review/<N>/. The releases are the store: every deployment re-fetches
