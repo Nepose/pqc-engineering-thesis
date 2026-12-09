@@ -12,8 +12,11 @@
 # https://via.hypothes.is/, which serves it in pdf.js with the Hypothesis
 # annotation sidebar (comments anchor to the text of the PDF). Earlier rounds
 # are re-fetched from their releases, so each deployment republishes the whole
-# history. One-time setup: Settings -> Pages -> Source: GitHub Actions, and a
-# hypothes.is review group (its URL goes into HYPOTHESIS_GROUP_URL below).
+# history. One-time setup: Settings -> Pages -> Source: GitHub Actions; in
+# Settings -> Environments -> github-pages, a deployment rule of type Tag for
+# "review-*" next to the default "master" one (without it a tag run is rejected
+# by the environment protection rules); and a hypothes.is review group (its URL
+# goes into HYPOTHESIS_GROUP_URL below).
 #
 # The workflow never pushes commits. Only the publish and pages jobs write, and
 # only to the release of a review tag and to Pages.
