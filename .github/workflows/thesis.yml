@@ -290,10 +290,48 @@ jobs:
         uses: actions/configure-pages@v6.0.0
 
       - name: Upload the site
+        id: upload
         uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: site
 
+      # The Pages REST API instead of actions/deploy-pages: the action labels the
+      # deployment with GITHUB_SHA and cannot be told otherwise, and Pages keeps the
+      # files of a commit it has already deployed (observed on review-1: a tag run
+      # on a commit the master run had published reported success and served
+      # nothing new). The API takes any unique string as the build version, so
+      # each run attempt deploys for real. The artifact is named by its ID, which
+      # also avoids the by-name lookup that failed once on a re-run.
       - name: Deploy
         id: deploy
-        uses: actions/deploy-pages@v5.0.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+          BUILD_VERSION: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -eu
+          # OIDC token certifying that the deployment comes from this workflow
+          # (default audience, as core.getIDToken() in deploy-pages requests it)
+          oidc="$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -r .value)"
+          echo "::add-mask::$oidc"
+          resp="$(jq -n --argjson a "$ARTIFACT_ID" --arg v "$BUILD_VERSION" --arg t "$oidc" \
+              '{artifact_id: $a, pages_build_version: $v, oidc_token: $t}' \
+            | gh api -X POST "repos/$GITHUB_REPOSITORY/pages/deployments" --input -)"
+          id="$(printf '%s' "$resp" | jq -r '.id // (.status_url | split("/") | last)')"
+          url="$(printf '%s' "$resp" | jq -r .page_url)"
+          echo "page_url=$url" >> "$GITHUB_OUTPUT"
+          echo "Created Pages deployment $id (build version $BUILD_VERSION)"
+          # same status set as deploy-pages: succeed ends, *_failed/cancelled/lost
+          # fail, anything else (queued, syncing_files, deployment_attempt_error) waits
+          for i in $(seq 1 120); do
+            status="$(gh api "repos/$GITHUB_REPOSITORY/pages/deployments/$id" --jq .status || echo unknown)"
+            case "$status" in
+              succeed) echo "Deployed: $url"; exit 0 ;;
+              deployment_failed|deployment_content_failed|deployment_cancelled|deployment_lost)
+                echo "::error::Pages deployment ended with status $status"; exit 1 ;;
+            esac
+            [ $((i % 6)) -eq 1 ] && echo "status: $status"
+            sleep 5
+          done
+          echo "::error::Pages deployment did not finish within 10 minutes"; exit 1
