@@ -191,8 +191,12 @@ jobs:
   # tags add review/<N>/. The releases are the store: every deployment re-fetches
   # the PDFs of all earlier rounds, so the history on Pages survives full-site
   # replacements. Reviewers open the links through via.hypothes.is and annotate
-  # in the browser; annotations anchor to the text, not the URL, so threads
-  # usually survive the edits between rounds.
+  # in the browser. Hypothesis identifies a PDF by its fingerprint (the /ID
+  # written by pdfTeX, deterministic per commit through SOURCE_DATE_EPOCH), so
+  # each build is a document of its own: comments on review/0 do not show on
+  # review/1, and comments on latest/ disappear from view once a new commit
+  # replaces the file (the URL stays, the fingerprint does not). Review comments
+  # belong on review/<N>/.
   pages:
     # needs publish so that, on a review tag, the release of this round exists
     # before the site is assembled; on master pushes publish is skipped, and
@@ -271,7 +275,7 @@ jobs:
               row "Review round $n" "review/$n/main.pdf"
             done
             echo '</table>'
-            echo '<small>latest/ is replaced on every push to master; review/&lt;N&gt;/ keeps one stable URL per round. Annotations anchor to the PDF text, so threads usually survive the edits between rounds.</small>'
+            echo '<small>latest/ is replaced on every push to master; review/&lt;N&gt;/ keeps one stable URL per round. Hypothesis tells PDFs apart by their fingerprint, so comments stay with the exact build they were made on: comment on a review round, not on the latest build, which is replaced on every push.</small>'
             echo '</body></html>'
           } > "$site/index.html"
           find "$site" -type f | sort
