@@ -204,6 +204,10 @@ jobs:
   # replaces the file (the URL stays, the fingerprint does not). Review comments
   # belong on review/<N>/.
   pages:
+    # serialise deployments of the master and tag runs of one commit
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     # needs publish so that, on a review tag, the release of this round exists
     # before the site is assembled; on master pushes publish is skipped, and
     # always() keeps this job running anyway.
