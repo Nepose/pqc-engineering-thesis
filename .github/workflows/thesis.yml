@@ -262,7 +262,7 @@ jobs:
             echo "<h1>${GITHUB_REPOSITORY}</h1>"
             echo '<p>Thesis PDFs built by CI. The <em>open with comments</em> links serve the PDF through <a href="https://web.hypothes.is/">Hypothesis</a>: highlight text and comment in the browser, no download.</p>'
             if [ -n "$HYPOTHESIS_GROUP_URL" ]; then
-              echo "<p>Comments live in the group <a href="${HYPOTHESIS_GROUP_URL}">${HYPOTHESIS_GROUP_URL}</a>; join it to see and reply to each other.</p>"
+              echo "<p>Comments live in the group <a href=\"${HYPOTHESIS_GROUP_URL}\">${HYPOTHESIS_GROUP_URL}</a>; join it to see and reply to each other.</p>"
             else
               echo '<p>Log in at hypothes.is and pick the review group to see and reply to the comments of the others.</p>'
             fi
