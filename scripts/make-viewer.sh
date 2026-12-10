@@ -67,13 +67,16 @@ csp_new="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://hypoth
 replace_once "$viewer/web/viewer.html" "$csp_old" "$csp_new"
 
 # One page per PDF: the stock viewer.html plus the PDF path, the Hypothesis
-# configuration and annotate.js, all before the PDF.js modules.
+# configuration and annotate.js, all before the PDF.js modules. "group" opens
+# the sidebar on the review group for its members (others fall back to their
+# default group). Not "groupsAllowlist": it filters the list after a group has
+# been focused, which leaves members with an empty group menu.
 make_page() {
     local name="$1" pdf="$2"
     local head
     head="<meta name=\"thesis-pdf\" content=\"../../$pdf\" />"
     head+="<script type=\"application/json\" class=\"js-hypothesis-config\">"
-    head+="{\"openSidebar\": true, \"groupsAllowlist\": [\"$group\"]}</script>"
+    head+="{\"openSidebar\": true, \"group\": \"$group\"}</script>"
     head+="<script src=\"annotate.js\"></script>"
     cp "$viewer/web/viewer.html" "$viewer/web/$name.html"
     replace_once "$viewer/web/$name.html" \
