@@ -3,9 +3,11 @@
 // viewer.mjs. Each page shows exactly one PDF, named in its
 // <meta name="thesis-pdf">. viewer.mjs is patched to ignore the ?file=
 // parameter, and the path is checked against the only shapes the site uses,
-// so a crafted link cannot make the viewer load anything else. Once PDF.js is
-// initialised, the Hypothesis client is added; its settings are in the page's
-// js-hypothesis-config block.
+// so a crafted link cannot make the viewer load anything else.
+//
+// Reviewers comment with the PDF.js editor (highlight, comment, free text,
+// ink) and save the annotated PDF with the download button; the annotations are
+// standard PDF annotations, and scripts/extract-comments.py lists them.
 (function () {
   // PDF.js fires webviewerloaded at the parent document when the page is framed
   // by a same-origin page. Viewer pages run only at top level: framed, they get
@@ -23,14 +25,9 @@
     const options = window.PDFViewerApplicationOptions;
     options.set('defaultUrl', path);
     options.set('enableScripting', false); // the thesis PDF has no JavaScript
-    options.set('disablePreferences', true); // stored preferences cannot re-enable it
-    // PDF.js's own editor (highlight, text, ink, image, comments) saves only
-    // into a local copy, never to Hypothesis: hide it so comments go to one place.
-    options.set('annotationEditorMode', -1);
-    window.PDFViewerApplication.initializedPromise.then(function () {
-      const client = document.createElement('script');
-      client.src = 'https://hypothes.is/embed.js';
-      document.body.append(client);
-    });
+    options.set('disablePreferences', true); // stored preferences cannot change the options below
+    options.set('enableComment', true); // comments on highlights and other annotations
+    options.set('enableHighlightFloatingButton', true); // "Highlight" button on a text selection
+    options.set('enableSignatureEditor', false);
   });
 })();

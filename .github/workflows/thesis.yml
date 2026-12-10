@@ -9,14 +9,14 @@
 # Commentable view: pushes to master and tags "review-N" also publish the built
 # PDF to GitHub Pages (job "pages"). latest/ follows master, review/<N>/ keeps
 # one stable URL per round; index.html links every PDF to its own page of a
-# self-hosted PDF.js viewer with the Hypothesis annotation sidebar
-# (scripts/make-viewer.sh; comments anchor to the text of the PDF). Earlier rounds
+# self-hosted PDF.js viewer (scripts/make-viewer.sh), in which a reviewer
+# highlights and comments and then downloads the annotated PDF to send back
+# (scripts/extract-comments.py lists its comments). Earlier rounds
 # are re-fetched from their releases, so each deployment republishes the whole
 # history. One-time setup: Settings -> Pages -> Source: GitHub Actions; in
 # Settings -> Environments -> github-pages, a deployment rule of type Tag for
 # "review-*" next to the default "master" one (without it a tag run is rejected
-# by the environment protection rules); and a hypothes.is review group (its URL
-# goes into HYPOTHESIS_GROUP_URL below).
+# by the environment protection rules).
 #
 # The workflow never pushes commits. Only the publish and pages jobs write, and
 # only to the release of a review tag and to Pages.
@@ -177,8 +177,9 @@ jobs:
             echo "- \`SHA256SUMS\`: checksums of the PDFs."
             echo
             echo "To comment in the browser: open $viewer"
-            echo "(the PDF with the Hypothesis annotation sidebar; log in to"
-            echo "hypothes.is and pick the review group)."
+            echo "(no account needed). Select text and click Highlight, then the speech"
+            echo "bubble to add a comment, or use the Text tool for a note. When done,"
+            echo "click Download (the arrow icon, top right) and send the file back by e-mail."
             echo "To comment offline: open the PDF in any reader (Acrobat Reader, Preview,"
             echo "Okular, a browser), add highlights and notes, save, and send the file"
             echo "back by e-mail."
@@ -196,14 +197,12 @@ jobs:
   # Commentable PDF view on GitHub Pages. master pushes refresh latest/, review
   # tags add review/<N>/. The releases are the store: every deployment re-fetches
   # the PDFs of all earlier rounds, so the history on Pages survives full-site
-  # replacements. Reviewers open each PDF in its own viewer page and annotate in
-  # the browser (the public via.hypothes.is proxy used before is restricted, as
-  # of 2026-12-10). Hypothesis identifies a PDF by its fingerprint (the /ID
-  # written by pdfTeX, deterministic per commit through SOURCE_DATE_EPOCH), so
-  # each build is a document of its own: comments on review/0 do not show on
-  # review/1, and comments on latest/ disappear from view once a new commit
-  # replaces the file (the URL stays, the fingerprint does not). Review comments
-  # belong on review/<N>/.
+  # replacements. Reviewers open each PDF in its own viewer page, annotate with
+  # the PDF.js editor and download the annotated copy; the annotations live only
+  # in that file, never on a server. (Until 2026-12-10 the links went through
+  # Hypothesis, whose public via.hypothes.is proxy is now restricted.) Review
+  # comments belong on review/<N>/, which keeps one build per round; latest/ is
+  # replaced on every push to master.
   pages:
     # serialise deployments of the master and tag runs of one commit
     concurrency:
@@ -227,9 +226,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     env:
-      # Set to the group URL once the hypothes.is review group exists
-      # (https://web.hypothes.is -> groups), e.g. https://hypothes.is/groups/pqc-thesis.
-      HYPOTHESIS_GROUP_URL: 'https://hypothes.is/groups/N6EirZGj/pqc-engineering-thesis'
       # PDF.js release for the viewer, pinned by the SHA-256 of its dist zip
       # (GitHub lists it as the asset digest). Update on purpose, then check a
       # viewer page in the browser: make-viewer.sh fails if the code it patches
@@ -279,8 +275,7 @@ jobs:
           curl -fsSL -o pdfjs.zip \
             "https://github.com/mozilla/pdf.js/releases/download/v${PDFJS_VERSION}/pdfjs-${PDFJS_VERSION}-dist.zip"
           echo "${PDFJS_SHA256}  pdfjs.zip" | sha256sum -c -
-          group="$(printf '%s' "$HYPOTHESIS_GROUP_URL" | cut -d/ -f5)"
-          repo/scripts/make-viewer.sh "$site" pdfjs.zip "$group"
+          repo/scripts/make-viewer.sh "$site" pdfjs.zip
           # index.html: one row per document, raw link and annotated link each.
           {
             echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
@@ -288,12 +283,11 @@ jobs:
             echo '<style>body{font:16px/1.55 Georgia,serif;margin:2rem auto;max-width:42rem;color:#222;padding:0 1rem}h1{font-size:1.35rem}table{border-collapse:collapse;margin:1rem 0}td,th{padding:.35rem .9rem .35rem 0;text-align:left;vertical-align:top}a{color:#0645ad}small{color:#666;display:block;margin-top:1rem}</style>'
             echo '</head><body>'
             echo "<h1>${GITHUB_REPOSITORY}</h1>"
-            echo '<p>Thesis PDFs built by CI. The <em>open with comments</em> links open the PDF with the <a href="https://web.hypothes.is/">Hypothesis</a> sidebar: highlight text and comment in the browser, no download or extension.</p>'
-            if [ -n "$HYPOTHESIS_GROUP_URL" ]; then
-              echo "<p>Comments live in the group <a href=\"${HYPOTHESIS_GROUP_URL}\">${HYPOTHESIS_GROUP_URL}</a>; join it to see and reply to each other.</p>"
-            else
-              echo '<p>Log in at hypothes.is and pick the review group to see and reply to the comments of the others.</p>'
-            fi
+            echo '<p>Thesis PDFs built by CI. <em>Open with comments</em> opens the PDF in the browser, no account needed:</p>'
+            echo '<ol><li>Select text and click <b>Highlight</b>; click the speech bubble on the highlight to add a comment. The <b>Text</b> tool adds a note anywhere on the page.</li>'
+            echo '<li>When done, click <b>Download</b> (the arrow icon, top right). The file contains your comments.</li>'
+            echo '<li>Send that file back by e-mail. Comments stay in the file; nothing is stored on this site.</li></ol>'
+            echo '<p>Any PDF reader (Acrobat Reader, Preview, Okular) works as well: download the PDF, annotate, send it back.</p>'
             echo '<table><tr><th>Document</th><th>Links</th></tr>'
             row() {
               echo "<tr><td>$1</td><td><a href=\"$2\">PDF</a> &middot; <a href=\"$3\">open with comments</a></td></tr>"
@@ -304,7 +298,7 @@ jobs:
               row "Review round $n" "review/$n/main.pdf" "viewer/web/review-$n.html"
             done
             echo '</table>'
-            echo '<small>latest/ is replaced on every push to master; review/&lt;N&gt;/ keeps one stable URL per round. Hypothesis tells PDFs apart by their fingerprint, so comments stay with the exact build they were made on: comment on a review round, not on the latest build, which is replaced on every push.</small>'
+            echo '<small>latest/ is replaced on every push to master; review/&lt;N&gt;/ keeps one stable URL per round. Please comment on a review round. The browser does not keep your comments if you close the tab before downloading.</small>'
             echo '</body></html>'
           } > "$site/index.html"
           find "$site" -type f | sort
