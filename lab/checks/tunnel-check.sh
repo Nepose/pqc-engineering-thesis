@@ -31,9 +31,7 @@ profiles=("$@")
 [ "${#profiles[@]}" -gt 0 ] || profiles=(lan)
 ke="$(awk -F'\t' -v id="$id" '$1 !~ /^#/ && $1 == id { print $2 }' "$LAB/swanctl/matrix.tsv")"
 [ -n "$ke" ] || die "unknown configuration '$id' (see lab/swanctl/matrix.tsv)"
-# matrix notation -> swanctl --list-sas notation: x25519-ke1_mlkem768 -> CURVE_25519/KE1_ML_KEM_768
-expect="$(sed -E -e 's/-ke([1-7])_/\/KE\1_/g' -e 's/x25519/CURVE_25519/g' \
-                 -e 's/ecp256/ECP_256/g' -e 's/mlkem([0-9]+)/ML_KEM_\1/g' <<<"$ke")"
+expect="$(ke_expect "$ke")"
 
 # A lab that has lost its addresses or routes still yields a plausible report, so refuse
 # to start without them (lab.sh net-check).

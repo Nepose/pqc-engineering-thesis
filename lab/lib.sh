@@ -27,6 +27,13 @@ networkd_dropin() {
     info "networkd drop-in: $dir/50-pqc-lab.conf"
 }
 
+# Key exchange in matrix notation (swanctl/matrix.tsv) -> the notation of swanctl --list-sas
+# and VICI: x25519-ke1_mlkem768 -> CURVE_25519/KE1_ML_KEM_768, ecp384 -> ECP_384.
+ke_expect() {
+    sed -E -e 's/-ke([1-7])_/\/KE\1_/g' -e 's/x25519/CURVE_25519/g' \
+           -e 's/ecp([0-9]+)/ECP_\1/g' -e 's/mlkem([0-9]+)/ML_KEM_\1/g' <<<"$1"
+}
+
 # Package versions of the lab VMs for the report headers, run on the host by a check that
 # defines vm(). strongSwan is built from source and reported separately (swanctl --version).
 PEER_VERSIONS='printf "kernel %s" "$(uname -r)"; dpkg-query -W -f=", \${Package} \${Version}" libc6 libssl3t64'

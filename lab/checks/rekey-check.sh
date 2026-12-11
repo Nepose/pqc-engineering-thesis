@@ -143,8 +143,7 @@ else
 fi
 if [ "$scen" = s3 ]; then
     child_ke="$(grep 'INSTALLED, TUNNEL' <<<"$after" | grep -m1 -oE 'ESP:[A-Za-z0-9_/-]+' || true)"
-    expect="$(sed -E -e 's/-ke([1-7])_/\/KE\1_/g' -e 's/x25519/CURVE_25519/g' \
-                     -e 's/ecp256/ECP_256/g' -e 's/mlkem([0-9]+)/ML_KEM_\1/g' <<<"$ke")"
+    expect="$(ke_expect "$ke")"
     if [[ "$child_ke" == *"/$expect" ]]; then pass "new Child SA $child_ke"; else fail "new Child SA '$child_ke', expected the key exchange $expect"; fi
 fi
 
