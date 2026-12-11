@@ -32,7 +32,7 @@ The test bed runs on a single laptop. It has three Linux VMs (Lima, Ubuntu 24.04
 | [provision/build-strongswan.sh](provision/build-strongswan.sh) | Builds strongSwan from a pinned, checksummed tarball in `pqc-base` | L1 |
 | [provision/strongswan-lab.conf](provision/strongswan-lab.conf) | Lab-only daemon settings: file log with ms timestamps, `save-keys` | L1 |
 | [provision/setup-peer.sh](provision/setup-peer.sh), [provision/setup-wan.sh](provision/setup-wan.sh) | Addressing, routing, LAN namespaces, forwarding without offloads | L2 |
-| [swanctl/](swanctl/) | Configuration matrix (C1, P512–P1024, H512–H1024), connection template, lab PKI | L3–L4 |
+| [swanctl/](swanctl/) | Configuration matrix (C1–C3, P512–P1024, H512–H1024, H1024m), connection template, lab PKI | L3–L4 |
 | [profiles/](profiles/) | Network profiles on `pqc-wan` (LAN, LTE-M-like, NB-IoT-like, MTU 1280, fragment drop) and the IoT device profile on `pqc-ini` | L0, L7 |
 | [checks/](checks/) | `link-check.sh` (L0 criteria), `build-check.sh` (L1 criteria), `tunnel-check.sh` (one configuration end to end, L3–L4), `rekey-check.sh` (one rekeying procedure S2–S5, L5), `ike-table.sh` (decodes a capture on `pqc-wan`, with the session keys if given), `profile-check.sh` (every network profile against its configured delay, rate, loss, MTU and fragment filter, L7) | L0–L7 |
 | [measure/](measure/) | Measurement client for scenario S1: `batch.sh` (host; one batch of one configuration), `peer.py` (on a peer; VICI set-up timing, charon CPU from the service cgroup, RSS), `pcap_stats.py` (on `pqc-wan`; per-exchange times, bytes, IKE and IP fragments per IKE SA, without keys), `join.py` (host; one record per run, validity, summary) | L6 |

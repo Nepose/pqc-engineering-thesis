@@ -3,9 +3,11 @@
 #id	ke	role
 c1	x25519	classical baseline
 c2	ecp256	optional legacy/compliance baseline
+c3	ecp384	optional baseline, NIST P-384
 p512	mlkem512	pure PQ
 p768	mlkem768	pure PQ (IP fragmentation of IKE_SA_INIT expected on small-MTU paths)
 p1024	mlkem1024	pure PQ (IP fragmentation of IKE_SA_INIT expected at MTU 1500)
 h512	x25519-ke1_mlkem512	hybrid
 h768	x25519-ke1_mlkem768	hybrid (main configuration)
 h1024	x25519-ke1_mlkem1024	hybrid
+h1024m	ecp384-ke1_mlkem1024	hybrid, classical part matched in strength (P-384 + ML-KEM-1024), optional axis

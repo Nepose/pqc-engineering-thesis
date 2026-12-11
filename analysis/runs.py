@@ -107,7 +107,7 @@ def main(argv):
     print(f"{len(df)} runs ({len(valid)} valid, not warm-up) -> {out}")
     cols = ["setup_ms", "wire_ms", "ike_bytes", "cpu_ini_ms"]
     summary = valid.groupby("config")[cols].median().reindex(
-        ["c1", "c2", "p512", "p768", "p1024", "h512", "h768", "h1024"]).dropna(how="all")
+        ["c1", "c2", "c3", "p512", "p768", "p1024", "h512", "h768", "h1024", "h1024m"]).dropna(how="all")
     print(summary.round(2).to_string())
 
 

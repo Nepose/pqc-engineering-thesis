@@ -87,7 +87,7 @@ function ke(grp, data) {
 BEGIN {
     x[34] = "IKE_SA_INIT"; x[35] = "IKE_AUTH"; x[36] = "CREATE_CHILD_SA"
     x[37] = "INFORMATIONAL"; x[43] = "IKE_INTERMEDIATE"; x[44] = "IKE_FOLLOWUP_KE"
-    g[19] = "ecp256"; g[31] = "x25519"; g[35] = "mlkem512"; g[36] = "mlkem768"; g[37] = "mlkem1024"
+    g[19] = "ecp256"; g[20] = "ecp384"; g[31] = "x25519"; g[35] = "mlkem512"; g[36] = "mlkem768"; g[37] = "mlkem1024"
     p[33] = "SA"; p[34] = "KE"; p[35] = "IDi"; p[36] = "IDr"; p[37] = "CERT"; p[38] = "CERTREQ"
     p[39] = "AUTH"; p[40] = "No"; p[42] = "D"; p[43] = "V"; p[44] = "TSi"; p[45] = "TSr"; p[47] = "CP"
     fmt = "%5s %9s %-4s %5s %-9s %-24s %-7s %-26s %s\n"
