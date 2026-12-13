@@ -1,5 +1,9 @@
 # Helpers shared by the lab scripts. Source after lab.env.
 
+# Decimal point and English messages whatever the host locale is (fr_CH/pl_PL print "0,003",
+# which breaks batch.json and the report parsers).
+export LC_ALL=C
+
 die()  { echo "error: $*" >&2; exit 1; }
 info() { echo "==> $*"; }
 warn() { echo "warning: $*" >&2; }
