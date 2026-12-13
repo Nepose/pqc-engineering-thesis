@@ -1,14 +1,28 @@
 #!/usr/bin/env bash
-# Step L6: one measurement batch of scenario S1 (initial IKE SA + CHILD_SA set-up).
+# Step L6: one measurement batch of scenario S1 (initial IKE SA + CHILD_SA set-up) or of a
+# rekeying scenario S2-S5.
 # Run on the macOS host, with lab/ synced into the VMs (lab/lima/lab.sh sync).
-# Usage: lab/measure/batch.sh <config-id> [-n <runs>] [-w <warm-up runs>] [-g <gap s>]
-#                             [-d quiet|lab] [<profile> ...]
+# Usage: [LOSS=<%>] [MTU=<bytes>] [AUTH=cert|psk] [PQC_RETRANSMIT_TIMEOUT|_BASE|_TRIES=<n>]
+#        lab/measure/batch.sh <config-id> [-s s1|s2|s3|s4|s5] [-n <runs>] [-w <warm-up runs>]
+#                             [-g <gap s>] [-d quiet|lab] [-p on|off] [-i <probe interval ms>]
+#                             [-S <settle s>] [-a cert|psk] [--dry-run] [<profile> ...]
 #   lab/measure/batch.sh h768 -n 30
 #   lab/measure/batch.sh p1024 -n 30 mtu1280
-# Output: results/raw/s1/<id>[-<profiles>]-<UTC>/ (ignored by git):
+#   lab/measure/batch.sh h768 -s s3 -n 30           Child SA rekey with key exchange (CREATE_CHILD_SA + IKE_FOLLOWUP_KE)
+#   LOSS=1 lab/measure/batch.sh c1 -s s2 ltem        loss reaches pqc-wan (apply.sh); MTU likewise
+#   lab/measure/batch.sh h768 -s s4 --dry-run        print the steps, touch nothing
+# Scenarios (the same mapping as lab/checks/rekey-check.sh):
+#   s1  initial IKE SA + CHILD_SA set-up (default)
+#   s2  Child SA rekey without a key exchange          vici rekey child
+#   s3  Child SA rekey with a key exchange (PFS)       vici rekey child; both peers activated with use.sh --pfs
+#   s4  IKE SA rekey (a key exchange is mandatory)     vici rekey ike
+#   s5  reauthentication, a new IKE SA from scratch    vici rekey ike, reauth
+# Output: results/raw/<scenario>/<id>[-<profiles>]-<UTC>/ (ignored by git):
 #   batch.json   configuration, profile, daemon mode, commit of the scripts, versions, clocks
 #   runs.jsonl   one record per run: client timing, CPU and memory of both daemons, the
-#                negotiated proposal, and the pcap statistics of that IKE SA (pcap_stats.py)
+#                negotiated proposal, and the pcap statistics of that IKE SA (pcap_stats.py);
+#                s2-s5: one record per rekey (see join.py), wire-left/right.jsonl hold the
+#                IKE messages with absolute times (rekey_wire.py)
 #   left.pcap, right.pcap, charon-ini.log, charon-resp.log
 # The summary at the end (medians over valid runs) is printed and saved as summary.txt.
 #
@@ -17,6 +31,20 @@
 # but flagged and left out of the summary. A run is valid when the CHILD_SA is INSTALLED,
 # the negotiated key exchange equals the configuration's, and the capture holds its
 # complete set-up; invalid runs stay in runs.jsonl with the reason.
+#
+# Rekey scenarios (s2-s5), per run: the tunnel is established (not measured), then after a
+# settle time the ESP probe starts (UDP every <interval> ms between the lan namespaces, through
+# the tunnel), the rekey is triggered over VICI by "peer.py rekey" on pqc-ini and timed, the
+# probe stops, and the SA is torn down. CPU and memory are charon's, per peer, around the rekey.
+# The probe tests that rekeying does not noticeably degrade the service (3GPP NDS/IP profile
+# (TS 33.210, Rel-20 draft)); it is on by default for s2-s5 (-p off to disable). It sends one
+# packet per interval (default 10 ms, about 90 kbit/s on the wire): on a slower profile than
+# ltem (nbiot) raise -i, or the probe fills the link.
+#
+# Environment: LOSS (% per direction) and MTU (bytes) go to profiles/apply.sh on pqc-wan.
+# AUTH=psk (or -a psk) activates the PSK variant of the connection (use.sh --psk).
+# PQC_RETRANSMIT_TIMEOUT/_BASE/_TRIES go to use.sh on both peers (charon retransmission timers).
+# All of them are recorded in batch.json; unset, nothing changes against the S1 behaviour.
 #
 # Daemon mode "quiet" (default) adds /etc/strongswan.d/zzz-pqc-measure.conf on both peers
 # for the batch: save-keys off and the file log reduced to IKE level 1, so that writing
@@ -28,13 +56,18 @@ REPO="$(cd "$LAB/.." && pwd)"
 . "$LAB/lab.env"
 . "$LAB/lib.sh"
 
+dry=0; args=()
+for a in "$@"; do if [ "$a" = --dry-run ]; then dry=1; else args+=("$a"); fi; done
+set -- ${args[@]+"${args[@]}"}
 id="${1:-}"
-[ -n "$id" ] && [ "${id#-}" = "$id" ] || { sed -n '2,25p' "$0"; exit 1; }
+[ -n "$id" ] && [ "${id#-}" = "$id" ] || { sed -n '2,50p' "$0"; exit 1; }
 shift
-runs=30 warmup=1 gap=1 daemon=quiet
-while getopts "n:w:g:d:" opt; do
+runs=30 warmup=1 gap=1 daemon=quiet scen=s1 probe="" interval=10 settle=1 auth="${AUTH:-cert}"
+while getopts "n:w:g:d:s:p:i:S:a:" opt; do
     case "$opt" in
         n) runs="$OPTARG" ;; w) warmup="$OPTARG" ;; g) gap="$OPTARG" ;; d) daemon="$OPTARG" ;;
+        s) scen="$OPTARG" ;; p) probe="$OPTARG" ;; i) interval="$OPTARG" ;; S) settle="$OPTARG" ;;
+        a) auth="$OPTARG" ;;
         *) exit 1 ;;
     esac
 done
@@ -42,9 +75,72 @@ shift $((OPTIND - 1))
 profiles=("$@")
 [ "${#profiles[@]}" -gt 0 ] || profiles=(lan)
 case "$daemon" in quiet|lab) ;; *) die "daemon mode must be quiet or lab" ;; esac
+case "$scen" in s1|s2|s3|s4|s5) ;; *) die "scenario must be s1, s2, s3, s4 or s5" ;; esac
+case "$auth" in cert|psk) ;; *) die "authentication must be cert or psk" ;; esac
+# The ESP probe belongs to the rekey scenarios; on by default there.
+if [ "$scen" = s1 ]; then
+    [ "${probe:-off}" = off ] || die "the ESP probe needs a rekey scenario (s2-s5)"
+    probe=off
+else
+    probe="${probe:-on}"
+fi
+case "$probe" in on|off) ;; *) die "-p must be on or off" ;; esac
+case "$interval" in ''|*[!0-9.]*) die "-i must be a number (ms)" ;; esac
+case "$settle" in ''|*[!0-9.]*) die "-S must be a number (s)" ;; esac
+LOSS="${LOSS:-}" MTU="${MTU:-}"
+case "$LOSS" in *[!0-9.]*) die "LOSS must be a number (percent), got '$LOSS'" ;; esac
+case "$MTU" in *[!0-9]*) die "MTU must be an integer, got '$MTU'" ;; esac
+# The VM shell does not inherit the host's environment: pass what is set inline, so that an
+# unset variable leaves apply.sh/use.sh on their own defaults.
+wan_env=""
+[ -z "$LOSS" ] || wan_env="LOSS=$LOSS "
+[ -z "$MTU" ] || wan_env="${wan_env}MTU=$MTU "
+peer_env=""
+for v in TIMEOUT BASE TRIES; do
+    n="PQC_RETRANSMIT_$v"
+    [ -z "${!n:-}" ] || peer_env="$peer_env$n=${!n} "
+done
+use_opts=""
+[ "$scen" != s3 ] || use_opts="$use_opts --pfs"
+[ "$auth" != psk ] || use_opts="$use_opts --psk"
+case "$scen" in
+    s2) rekey_desc="vici rekey child ($id-lan), ESP proposal without key exchange" ;;
+    s3) rekey_desc="vici rekey child ($id-lan), ESP proposal with the key exchange (use.sh --pfs)" ;;
+    s4) rekey_desc="vici rekey ike ($id)" ;;
+    s5) rekey_desc="vici rekey ike ($id) with reauth" ;;
+esac
+probe_port=47100
 ke="$(awk -F'\t' -v id="$id" '$1 !~ /^#/ && $1 == id { print $2 }' "$LAB/swanctl/matrix.tsv")"
 [ -n "$ke" ] || die "unknown configuration '$id' (see lab/swanctl/matrix.tsv)"
 expect="$(ke_expect "$ke")"
+
+if [ "$dry" = 1 ]; then
+    echo "dry run: scenario $scen, configuration $id ($ke, expects $expect), profile ${profiles[*]}, $runs runs + $warmup warm-up"
+    echo "  environment: ${wan_env:-LOSS/MTU not set (apply.sh defaults) }${peer_env:+; charon timers: $peer_env}; authentication $auth; daemon mode $daemon"
+    echo "per batch:"
+    echo "  1. lab.sh clock; pqc-wan: ${wan_env}apply.sh ${profiles[*]}"
+    echo "  2. both peers: [quiet drop-in] restart strongswan; ${peer_env}use.sh <role> $id${use_opts}"
+    echo "  3. pqc-wan: start tcpdump left/right (host $INI_IP and host $RESP_IP)"
+    echo "per run (x$((warmup + runs))):"
+    if [ "$scen" = s1 ]; then
+        echo "  a. pqc-resp: peer.py stats; pqc-ini: peer.py initiate $id $id-lan; pqc-resp: peer.py stats"
+        echo "  b. pqc-ini: peer.py terminate $id; sleep $gap"
+    else
+        echo "  a. pqc-ini: peer.py initiate $id $id-lan            (tunnel up, not measured)"
+        echo "  b. sleep $settle (settle)"
+        [ "$probe" = off ] || echo "  c. pqc-resp: lan netns, peer.py probe-recv $probe_port (UDP, waits for the stream)"
+        echo "  d. pqc-resp: peer.py stats"
+        echo "  e. pqc-ini: peer.py rekey $id $id-lan $scen${probe:+$([ "$probe" = off ] || echo " probe=$RESP_LAN_HOST:$probe_port:$interval")}"
+        echo "       = $rekey_desc"
+        [ "$probe" = off ] || echo "       probe: UDP every $interval ms from the lan netns of pqc-ini to $RESP_LAN_HOST, 0.5 s before to 0.5 s after the rekey"
+        echo "       waits for the VICI event, polls until one IKE SA and one INSTALLED Child SA with new SPIs are left"
+        echo "  f. pqc-resp: peer.py stats; collect the probe receiver's record"
+        echo "  g. pqc-ini: peer.py terminate $id; sleep $gap"
+    fi
+    echo "end: stop captures; pcap_stats.py${scen:+$([ "$scen" = s1 ] || echo " and rekey_wire.py")} on pqc-wan; join.py writes runs.jsonl and the summary"
+    echo "output: results/raw/$scen/$id$([ "${profiles[*]}" = lan ] || echo "-$(IFS=-; echo "${profiles[*]}")")-<UTC>/"
+    exit 0
+fi
 
 "$LAB/lima/lab.sh" net-check >/dev/null
 others="$(limactl list --format '{{.Name}} {{.Status}}' | awk '$2 == "Running" && $1 !~ /^pqc-/ { print $1 }' | xargs)"
@@ -53,7 +149,7 @@ others="$(limactl list --format '{{.Name}} {{.Status}}' | awk '$2 == "Running" &
 name="$id"
 [ "${profiles[*]}" = lan ] || name="$id-$(IFS=-; echo "${profiles[*]}")"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-out="$REPO/results/raw/s1/$name-$stamp"
+out="$REPO/results/raw/$scen/$name-$stamp"
 mkdir -p "$out"
 
 vm() { local vm_name="$1"; shift; limactl shell --workdir / "$vm_name" sudo bash -c "$*"; }
@@ -73,10 +169,10 @@ commit="$(git -C "$REPO" rev-parse --short HEAD)"
 dirty=false
 git -C "$REPO" diff --quiet HEAD -- lab || { dirty=true; warn "uncommitted changes in lab/: the batch is not reproducible from $commit"; }
 
-info "batch $name: $runs runs + $warmup warm-up, daemon $daemon -> ${out#"$REPO"/}"
+info "batch $name ($scen): $runs runs + $warmup warm-up, daemon $daemon -> ${out#"$REPO"/}"
 "$LAB/lima/lab.sh" clock > "$out/clock-set.txt"
 clocks_start="{$(clock_offsets)}"
-vm pqc-wan "$LAB_VM_DIR/profiles/apply.sh ${profiles[*]}" > "$out/profile.txt"
+vm pqc-wan "${wan_env}$LAB_VM_DIR/profiles/apply.sh ${profiles[*]}" > "$out/profile.txt"
 eval "$(vm pqc-wan "cat $LAB_STATE_DIR/wan-ifaces.env")"
 
 measure_conf='# Written by lab/measure/batch.sh for one batch; removed at its end.
@@ -89,6 +185,8 @@ charon-systemd {
 cleanup() {
     vm pqc-wan "systemctl stop pqc-capture-left pqc-capture-right 2>/dev/null || true"
     for role in resp ini; do
+        # Without PQC_RETRANSMIT_* use.sh removes the timer drop-in (and restarts charon if it was there).
+        [ -z "$peer_env" ] || vm "pqc-$role" "$LAB_VM_DIR/swanctl/use.sh $role $id" >/dev/null 2>&1 || true
         vm "pqc-$role" "rm -f /etc/strongswan.d/zzz-pqc-measure.conf && systemctl restart strongswan" || true
     done
     vm pqc-wan "$LAB_VM_DIR/profiles/apply.sh lan" >/dev/null || true
@@ -99,7 +197,7 @@ for role in resp ini; do
     if [ "$daemon" = quiet ]; then
         vm "pqc-$role" "cat > /etc/strongswan.d/zzz-pqc-measure.conf" <<<"$measure_conf"
     fi
-    vm "pqc-$role" "systemctl restart strongswan && $LAB_VM_DIR/swanctl/use.sh $role $id" >/dev/null
+    vm "pqc-$role" "systemctl restart strongswan && ${peer_env}$LAB_VM_DIR/swanctl/use.sh $role $id${use_opts}" >/dev/null
 done
 log_ini="$(vm pqc-ini "wc -l < $LAB_LOG_DIR/charon.log")"
 log_resp="$(vm pqc-resp "wc -l < $LAB_LOG_DIR/charon.log")"
@@ -124,12 +222,43 @@ vm pqc-wan "
 : > "$out/client.jsonl"
 total=$((warmup + runs))
 for i in $(seq 1 "$total"); do
-    r0="$(peer pqc-resp stats)"
-    c="$(peer pqc-ini initiate "$id" "$id-lan")"
-    r1="$(peer pqc-resp stats)"
-    peer pqc-ini terminate "$id" >/dev/null
-    printf '{"run": %d, "warmup": %s, "ini": %s, "resp_before": %s, "resp_after": %s}\n' \
-        "$i" "$([ "$i" -le "$warmup" ] && echo true || echo false)" "$c" "$r0" "$r1" >> "$out/client.jsonl"
+    wu="$([ "$i" -le "$warmup" ] && echo true || echo false)"
+    if [ "$scen" = s1 ]; then
+        r0="$(peer pqc-resp stats)"
+        c="$(peer pqc-ini initiate "$id" "$id-lan")"
+        r1="$(peer pqc-resp stats)"
+        peer pqc-ini terminate "$id" >/dev/null
+        printf '{"run": %d, "warmup": %s, "ini": %s, "resp_before": %s, "resp_after": %s}\n' \
+            "$i" "$wu" "$c" "$r0" "$r1" >> "$out/client.jsonl"
+    else
+        c="$(peer pqc-ini initiate "$id" "$id-lan")"
+        k=null; pr=null; recv_pid=""
+        if grep -q '"ok": true' <<<"$c"; then
+            sleep "$settle"
+            if [ "$probe" = on ]; then
+                vm pqc-resp "ip netns exec lan env STRONGSWAN_VERSION=$STRONGSWAN_VERSION python3 $LAB_VM_DIR/measure/peer.py probe-recv $probe_port" \
+                    > "$out/.probe-recv.json" </dev/null &
+                recv_pid=$!
+                for _ in $(seq 50); do
+                    if vm pqc-resp "ip netns exec lan ss -uln | grep -q ':$probe_port '"; then break; fi
+                    sleep 0.1
+                done
+            fi
+            r0="$(peer pqc-resp stats)"
+            k="$(peer pqc-ini rekey "$id" "$id-lan" "$scen"${probe:+$([ "$probe" = on ] && echo " probe=$RESP_LAN_HOST:$probe_port:$interval")})"
+            r1="$(peer pqc-resp stats)"
+            if [ -n "$recv_pid" ]; then
+                wait "$recv_pid" || true
+                pr="$(tail -n 1 "$out/.probe-recv.json")"; [ -n "$pr" ] || pr=null
+                rm -f "$out/.probe-recv.json"
+            fi
+        else
+            r0="$(peer pqc-resp stats)"; r1="$r0"
+        fi
+        peer pqc-ini terminate "$id" >/dev/null
+        printf '{"run": %d, "warmup": %s, "ini": %s, "rekey": %s, "probe_recv": %s, "resp_before": %s, "resp_after": %s}\n' \
+            "$i" "$wu" "$c" "$k" "$pr" "$r0" "$r1" >> "$out/client.jsonl"
+    fi
     printf '\r  run %d/%d' "$i" "$total"
     sleep "$gap"
 done
@@ -140,17 +269,27 @@ vm pqc-wan "systemctl stop pqc-capture-left pqc-capture-right"
 for side in left right; do
     limactl cp "pqc-wan:/tmp/pqc-$side.pcap" "$out/$side.pcap"
     vm pqc-wan "python3 $LAB_VM_DIR/measure/pcap_stats.py /tmp/pqc-$side.pcap" > "$out/pcap-$side.jsonl"
+    if [ "$scen" != s1 ]; then
+        vm pqc-wan "python3 $LAB_VM_DIR/measure/rekey_wire.py /tmp/pqc-$side.pcap" > "$out/wire-$side.jsonl"
+    fi
 done
 vm pqc-ini "tail -n +$((log_ini + 1)) $LAB_LOG_DIR/charon.log" > "$out/charon-ini.log"
 vm pqc-resp "tail -n +$((log_resp + 1)) $LAB_LOG_DIR/charon.log" > "$out/charon-resp.log"
 
 cat > "$out/batch.json" <<EOF
 {
-  "scenario": "s1",
+  "scenario": "$scen",
   "config": "$id",
   "ke": "$ke",
   "expected_ke": "$expect",
   "profiles": [$(printf '"%s",' "${profiles[@]}" | sed 's/,$//')],
+  "loss_pct": ${LOSS:-0},
+  "mtu": ${MTU:-1500},
+  "auth": "$auth",
+  "retransmit": {"timeout": "${PQC_RETRANSMIT_TIMEOUT:-}", "base": "${PQC_RETRANSMIT_BASE:-}", "tries": "${PQC_RETRANSMIT_TRIES:-}"},
+  "probe": $([ "$probe" = on ] && echo true || echo false),
+  "probe_interval_ms": $interval,
+  "settle_s": $settle,
   "runs": $runs,
   "warmup": $warmup,
   "gap_s": $gap,
