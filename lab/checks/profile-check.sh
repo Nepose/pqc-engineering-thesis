@@ -7,7 +7,7 @@
 #
 #   rtt   pings from pqc-ini to pqc-resp at 0.2 s intervals: median RTT within 2 % of
 #         2 x delay + 2 x serialisation of the 98-byte frame at the profile's rate
-#   rate  iperf3 UDP at twice the configured rate, received rate within 5 % of it
+#   rate  iperf3 UDP above the configured rate (ltem 200 %, nbiot 125 %), received rate within 5 % of it
 #   loss  pings at a fixed interval with LOSS=1 and LOSS=5: round-trip loss close to
 #         1 - (1 - p)^2, the loss applied in each direction
 #   mtu   with mtu1280 and with MTU=1400/1280/1200/1100 (alone and on top of ltem and
@@ -87,13 +87,16 @@ done
 apply lan
 
 echo "== rate (iperf3 UDP, received rate at pqc-resp)"
-for row in "ltem 1000000 1000" "nbiot 22000 500"; do
-    read -r p rate len <<<"$row"
-    secs=20; [ "$p" = nbiot ] && secs=40; [ "$quick" = 0 ] || secs=5
+# profile, rate [bit/s], datagram [B], seconds, offered load [% of the rate].
+# nbiot is offered only 125 %: at 200 % for 40 s the queue held 45 s of traffic, and the
+# iperf3 client closed the control connection before the server could report (13 Dec 2026).
+for row in "ltem 1000000 1000 20 200" "nbiot 22000 500 30 125"; do
+    read -r p rate len secs load <<<"$row"
+    [ "$quick" = 0 ] || secs=5
     apply "$p"
     vm pqc-resp "iperf3 -s -1 -D -B $RESP_IP"
     sleep 1
-    got="$(vm pqc-ini "iperf3 -c $RESP_IP -u -b $((rate * 2)) -l $len -t $secs -J" \
+    got="$(vm pqc-ini "iperf3 -c $RESP_IP -u -b $((rate * load / 100)) -l $len -t $secs -J" \
         | python3 -c 'import json,sys; e = json.load(sys.stdin)["end"]["sum_received"]; print(round(e["bits_per_second"]), round(e["lost_percent"], 1))' || echo "n/a n/a")"
     read -r bps lost <<<"$got"
     # sum_received is the rate at the receiver over the time until the queue in pqc-wan has
