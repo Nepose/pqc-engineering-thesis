@@ -68,9 +68,21 @@ clear_all() {
     run nft delete table inet pqclab 2>/dev/null || true
 }
 
+# netem impairs only the IPv4 packets the router sends to a peer (INI_IP on the left, RESP_IP on
+# the right). Everything else goes through an unimpaired band of a prio qdisc:
+# - ARP. A radio bearer is IP end to end and has no ARP. With netem on ARP, the CE2 delay
+#   (4.27 s one way) let neighbour entries expire between pings, and some packets waited for a
+#   new ARP round trip and came 0.2-1.1 s late (profile-check of 13 Dec 2026).
+# - Lima's management traffic (ssh to the router's own addresses). Under netem it shared the
+#   22 kbit/s queue with the measured traffic, and one limactl shell call took 13 s under CE2.
 netem_both() {
-    local ifc
-    for ifc in "${ifaces[@]}"; do run tc qdisc replace dev "$ifc" root netem "$@"; done
+    local i ifc dst
+    for i in 0 1; do
+        ifc="${ifaces[$i]}"; dst=("$INI_IP" "$RESP_IP"); dst="${dst[$i]}"
+        run tc qdisc replace dev "$ifc" root handle 1: prio bands 2 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+        run tc qdisc add dev "$ifc" parent 1:2 handle 20: netem "$@"
+        run tc filter add dev "$ifc" parent 1: protocol ip prio 1 u32 match ip dst "$dst/32" flowid 1:2
+    done
 }
 
 show() {
