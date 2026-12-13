@@ -79,15 +79,23 @@ function payloads(s,  a, k, i, out, nn) {
     if (nn) out = out (out == "" ? "" : " ") "N" (nn > 1 ? "x" nn : "")
     return out
 }
-function ke(grp, data) {
+# One entry per KE payload, so a message with several (hybrid) shows all of them:
+# "ecp256 64 B + mlkem768 1184 B". Group numbers are the IANA IKEv2 DH group (transform
+# type 4) numbers; 19 is the 256-bit random ECP group (P-256), 20 is P-384.
+function ke(grp, data,  ng, nd, a, d, i, out) {
     if (grp == "") return ""
-    gsub(/:/, "", data)
-    return (first(grp) in g ? g[first(grp)] : "group " first(grp)) " " length(first(data)) / 2 " B"
+    ng = split(grp, a, ","); nd = split(data, d, ",")
+    out = ""
+    for (i = 1; i <= ng; i++) {
+        gsub(/:/, "", d[i])
+        out = out (i > 1 ? " + " : "") (a[i] in g ? g[a[i]] : "group " a[i]) " " length(d[i]) / 2 " B"
+    }
+    return out
 }
 BEGIN {
     x[34] = "IKE_SA_INIT"; x[35] = "IKE_AUTH"; x[36] = "CREATE_CHILD_SA"
     x[37] = "INFORMATIONAL"; x[43] = "IKE_INTERMEDIATE"; x[44] = "IKE_FOLLOWUP_KE"
-    g[19] = "ecp256"; g[20] = "ecp384"; g[31] = "x25519"; g[35] = "mlkem512"; g[36] = "mlkem768"; g[37] = "mlkem1024"
+    g[19] = "ecp256"; g[20] = "ecp384"; g[21] = "ecp521"; g[31] = "x25519"; g[35] = "mlkem512"; g[36] = "mlkem768"; g[37] = "mlkem1024"
     p[33] = "SA"; p[34] = "KE"; p[35] = "IDi"; p[36] = "IDr"; p[37] = "CERT"; p[38] = "CERTREQ"
     p[39] = "AUTH"; p[40] = "No"; p[42] = "D"; p[43] = "V"; p[44] = "TSi"; p[45] = "TSr"; p[47] = "CP"
     fmt = "%5s %9s %-4s %5s %-9s %-24s %-7s %-26s %s\n"

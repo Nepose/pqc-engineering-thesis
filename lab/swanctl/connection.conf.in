@@ -11,12 +11,11 @@ connections {
         rekey_time = 0
         reauth_time = 0
         local {
-            auth = pubkey
-            certs = pqc-lab.cert.pem
+            @AUTH_LOCAL@
             id = @LOCAL_ID@
         }
         remote {
-            auth = pubkey
+            @AUTH_REMOTE@
             id = @REMOTE_ID@
         }
         children {
