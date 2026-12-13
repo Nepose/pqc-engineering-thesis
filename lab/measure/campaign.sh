@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A measurement campaign of one scenario (S1 by default): several batches per configuration, interleaved.
 # Run on the macOS host with nothing else running (no other VMs, no builds, no checks).
-# Usage: [LOSS=<%>] [MTU=<bytes>] [AUTH=cert|psk] lab/measure/campaign.sh [-r <rounds>] [-n <runs>]
+# Usage: [LOSS=<%>] [MTU=<bytes>] [AUTH=cert|psk] [BUILD=stock|fix] lab/measure/campaign.sh [-r <rounds>] [-n <runs>]
 #            [-s s1|s2|s3|s4|s5] [-c "<id> <id> ..."] [<profile> ...]
 #   lab/measure/campaign.sh                        3 rounds x 8 configurations x 100 runs, LAN, S1
 #   lab/measure/campaign.sh -c "c1 p768 h768" ltem
@@ -62,6 +62,7 @@ for ((r = 0; r < rounds; r++)); do
         "$LAB/measure/batch.sh" "$id" -n "$runs" ${sopt[@]+"${sopt[@]}"} "${profiles[@]}" > /dev/null 2>&1 || rc=$?
         name="$id"; [ "${profiles[*]}" = lan ] || name="$id-$(IFS=-; echo "${profiles[*]}")"
         [ "${AUTH:-cert}" = cert ] || name="$name-$AUTH"
+        [ "${BUILD:-stock}" = stock ] || name="$name-$BUILD"
         # batch.sh's output directory: the newest one of this name (the scenario decides the subfolder).
         batch="$(ls -td "$REPO/results/raw/$scenario/$name"-2*/ "$REPO/results/raw/"*/"$name"-2*/ 2>/dev/null | head -n1)"
         printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$((r + 1))" "$((i + 1))" "$id" "$scenario" "$LOSS" "$MTU" "$(basename "$batch")" "$rc" >> "$list"

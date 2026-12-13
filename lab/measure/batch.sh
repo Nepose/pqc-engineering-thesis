@@ -2,7 +2,7 @@
 # Step L6: one measurement batch of scenario S1 (initial IKE SA + CHILD_SA set-up) or of a
 # rekeying scenario S2-S5.
 # Run on the macOS host, with lab/ synced into the VMs (lab/lima/lab.sh sync).
-# Usage: [LOSS=<%>] [MTU=<bytes>] [AUTH=cert|psk] [PQC_RETRANSMIT_TIMEOUT|_BASE|_TRIES=<n>]
+# Usage: [LOSS=<%>] [MTU=<bytes>] [AUTH=cert|psk] [BUILD=stock|fix] [PQC_RETRANSMIT_TIMEOUT|_BASE|_TRIES=<n>]
 #        lab/measure/batch.sh <config-id> [-s s1|s2|s3|s4|s5] [-n <runs>] [-w <warm-up runs>]
 #                             [-g <gap s>] [-d quiet|lab] [-p on|off] [-i <probe interval ms>]
 #                             [-S <settle s>] [-a cert|psk] [--dry-run] [<profile> ...]
@@ -44,6 +44,8 @@
 # Environment: LOSS (% per direction) and MTU (bytes) go to profiles/apply.sh on pqc-wan.
 # AUTH=psk (or -a psk) activates the PSK variant of the connection (use.sh --psk).
 # PQC_RETRANSMIT_TIMEOUT/_BASE/_TRIES go to use.sh on both peers (charon retransmission timers).
+# BUILD=fix runs charon from /opt/strongswan-fix (swanctl/daemon.sh) on both peers for the
+# batch; the peers go back to the stock build at the end.
 # All of them are recorded in batch.json; unset, nothing changes against the S1 behaviour.
 #
 # Daemon mode "quiet" (default) adds /etc/strongswan.d/zzz-pqc-measure.conf on both peers
@@ -77,6 +79,8 @@ profiles=("$@")
 case "$daemon" in quiet|lab) ;; *) die "daemon mode must be quiet or lab" ;; esac
 case "$scen" in s1|s2|s3|s4|s5) ;; *) die "scenario must be s1, s2, s3, s4 or s5" ;; esac
 case "$auth" in cert|psk) ;; *) die "authentication must be cert or psk" ;; esac
+build="${BUILD:-stock}"
+case "$build" in stock|fix) ;; *) die "BUILD must be stock or fix, got '$build'" ;; esac
 # The ESP probe belongs to the rekey scenarios; on by default there.
 if [ "$scen" = s1 ]; then
     [ "${probe:-off}" = off ] || die "the ESP probe needs a rekey scenario (s2-s5)"
@@ -116,7 +120,7 @@ expect="$(ke_expect "$ke")"
 
 if [ "$dry" = 1 ]; then
     echo "dry run: scenario $scen, configuration $id ($ke, expects $expect), profile ${profiles[*]}, $runs runs + $warmup warm-up"
-    echo "  environment: ${wan_env:-LOSS/MTU not set (apply.sh defaults) }${peer_env:+; charon timers: $peer_env}; authentication $auth; daemon mode $daemon"
+    echo "  environment: ${wan_env:-LOSS/MTU not set (apply.sh defaults) }${peer_env:+; charon timers: $peer_env}; authentication $auth; build $build; daemon mode $daemon"
     echo "per batch:"
     echo "  1. lab.sh clock; pqc-wan: ${wan_env}apply.sh ${profiles[*]}"
     echo "  2. both peers: [quiet drop-in] restart strongswan; ${peer_env}use.sh <role> $id${use_opts}"
@@ -149,6 +153,7 @@ others="$(limactl list --format '{{.Name}} {{.Status}}' | awk '$2 == "Running" &
 name="$id"
 [ "${profiles[*]}" = lan ] || name="$id-$(IFS=-; echo "${profiles[*]}")"
 [ "$auth" = cert ] || name="$name-$auth"   # PSK control batches never share a name with certificate ones
+[ "$build" = stock ] || name="$name-$build"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 out="$REPO/results/raw/$scen/$name-$stamp"
 mkdir -p "$out"
@@ -188,6 +193,7 @@ cleanup() {
     for role in resp ini; do
         # Without PQC_RETRANSMIT_* use.sh removes the timer drop-in (and restarts charon if it was there).
         [ -z "$peer_env" ] || vm "pqc-$role" "$LAB_VM_DIR/swanctl/use.sh $role $id" >/dev/null 2>&1 || true
+        [ "$build" = stock ] || vm "pqc-$role" "$LAB_VM_DIR/swanctl/daemon.sh stock" >/dev/null 2>&1 || true
         vm "pqc-$role" "rm -f /etc/strongswan.d/zzz-pqc-measure.conf && systemctl restart strongswan" || true
     done
     vm pqc-wan "$LAB_VM_DIR/profiles/apply.sh lan" >/dev/null || true
@@ -198,8 +204,12 @@ for role in resp ini; do
     if [ "$daemon" = quiet ]; then
         vm "pqc-$role" "cat > /etc/strongswan.d/zzz-pqc-measure.conf" <<<"$measure_conf"
     fi
+    vm "pqc-$role" "$LAB_VM_DIR/swanctl/daemon.sh $build" >/dev/null
     vm "pqc-$role" "systemctl restart strongswan && ${peer_env}$LAB_VM_DIR/swanctl/use.sh $role $id${use_opts}" >/dev/null
 done
+charon_ini="$(vm pqc-ini "$LAB_VM_DIR/swanctl/daemon.sh status")"
+charon_resp="$(vm pqc-resp "$LAB_VM_DIR/swanctl/daemon.sh status")"
+for c in "$charon_ini" "$charon_resp"; do [ "${c%% *}" = "$build" ] || die "a peer runs '$c', wanted the $build build"; done
 log_ini="$(vm pqc-ini "wc -l < $LAB_LOG_DIR/charon.log")"
 log_resp="$(vm pqc-resp "wc -l < $LAB_LOG_DIR/charon.log")"
 daemon_ini="$(vm pqc-ini 'swanctl --version')"
@@ -287,6 +297,8 @@ cat > "$out/batch.json" <<EOF
   "loss_pct": ${LOSS:-0},
   "mtu": ${MTU:-1500},
   "auth": "$auth",
+  "build": "$build",
+  "charon": {"ini": "$charon_ini", "resp": "$charon_resp"},
   "retransmit": {"timeout": "${PQC_RETRANSMIT_TIMEOUT:-}", "base": "${PQC_RETRANSMIT_BASE:-}", "tries": "${PQC_RETRANSMIT_TRIES:-}"},
   "probe": $([ "$probe" = on ] && echo true || echo false),
   "probe_interval_ms": $interval,
