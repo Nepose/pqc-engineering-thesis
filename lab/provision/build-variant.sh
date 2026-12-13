@@ -124,11 +124,7 @@ fi
 
 cat <<EOF
 
-Installed in $prefix. Start it by hand when the stock daemon is stopped, because both
-use UDP 500/4500:
-  systemctl stop strongswan
-  cp /etc/strongswan.d/zz-pqc-lab.conf $prefix/etc/strongswan.d/
-  cp -r /etc/swanctl/. $prefix/etc/swanctl/
-  $prefix/libexec/ipsec/charon-systemd &   # VICI socket: $prefix/run/charon.vici
-  $prefix/sbin/swanctl --uri unix://$prefix/run/charon.vici --load-all
+Installed in $prefix. The strongswan service runs it in place of the stock build with
+  /opt/pqc-lab/swanctl/daemon.sh fix      (back: daemon.sh stock; batches: BUILD=fix)
+daemon.sh expects the default prefix /opt/strongswan-fix.
 EOF
