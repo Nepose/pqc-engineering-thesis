@@ -10,8 +10,9 @@
 #   rate  iperf3 UDP at twice the configured rate, received rate within 5 % of it
 #   loss  pings at a fixed interval with LOSS=1 and LOSS=5: round-trip loss close to
 #         1 - (1 - p)^2, the loss applied in each direction
-#   mtu   with mtu1280, a 1280-byte DF packet passes and a 1281-byte one triggers
-#         "fragmentation needed" with mtu 1280
+#   mtu   with mtu1280 and with MTU=1400/1280/1200/1100 (alone and on top of ltem and
+#         fragdrop), a DF packet of exactly that size passes and one byte more triggers
+#         "fragmentation needed" with that mtu
 #   frag  with fragdrop, fragmented pings get no reply, unfragmented ones do, and the
 #         nftables counter on pqc-wan has counted the dropped fragments
 # --quick: fewer pings and shorter iperf3 runs (for trying the script out, not for the report).
@@ -32,7 +33,7 @@ report="$REPO/results/l7/profile-check-$(date -u +%Y%m%dT%H%M%SZ).txt"
 exec > >(tee "$report") 2>&1
 
 vm() { local name="$1"; shift; limactl shell --workdir / "$name" sudo bash -c "$*"; }
-apply() { vm pqc-wan "LOSS=${LOSS:-0} $LAB_VM_DIR/profiles/apply.sh $*" >/dev/null; }
+apply() { vm pqc-wan "LOSS=${LOSS:-0} MTU=${MTU:-1500} $LAB_VM_DIR/profiles/apply.sh $*" >/dev/null; }
 
 failed=0
 pass() { echo "PASS  $*"; }
@@ -58,13 +59,16 @@ echo "netem on pqc-wan: $(vm pqc-wan "$LAB_VM_DIR/profiles/apply.sh lan >/dev/nu
 echo
 
 # profile  one-way delay [ms]  rate [bit/s, 0 = none]  pings  ping interval [s]
+# nbiot: RTT 2.64 s, 22 kbit/s (ista 2019, Matz 2020); nbiot-ce2: RTT 8.54 s (ista 2019, CE2).
+# The interval is longer than the RTT so that pings do not queue behind each other.
 profiles=(
     "lan       0    0       200  0.2"
     "ltem      50   1000000 200  0.2"
-    "nbiot     750  60000   60   1"
+    "nbiot     1320 22000   40   3"
+    "nbiot-ce2 4270 22000   20   9"
     "mtu1280   0    0       200  0.2"
 )
-[ "$quick" = 0 ] || profiles=("lan 0 0 20 0.2" "ltem 50 1000000 20 0.2" "nbiot 750 60000 10 1")
+[ "$quick" = 0 ] || profiles=("lan 0 0 20 0.2" "ltem 50 1000000 20 0.2" "nbiot 1320 22000 8 3" "nbiot-ce2 4270 22000 4 9")
 
 echo "== rtt (98-byte frames: 84-byte ICMP echo + 14-byte Ethernet header)"
 printf '%-9s %9s %9s %9s %9s %9s %7s\n' profile expected min median p95 max replies
@@ -72,7 +76,7 @@ for row in "${profiles[@]}"; do
     read -r p delay rate n gap <<<"$row"
     want="$(awk -v d="$delay" -v r="$rate" 'BEGIN { s = (r > 0) ? 98 * 8 / r * 1000 : 0; printf "%.2f", 2 * d + 2 * s }')"
     apply "$p"
-    read -r mn med p95 mx got <<<"$(vm pqc-ini "ping -n -i $gap -c $n $RESP_IP" | rtt_stats || true)"
+    read -r mn med p95 mx got <<<"$(vm pqc-ini "ping -n -i $gap -W 30 -c $n $RESP_IP" | rtt_stats || true)"
     printf '%-9s %9s %9s %9s %9s %9s %7s\n' "$p" "$want" "$mn" "$med" "$p95" "$mx" "$got/$n"
     if [ "$delay" = 0 ]; then
         # No delay configured: the LAN baseline, only checked against the 1 ms bound of L0.
@@ -83,7 +87,7 @@ done
 apply lan
 
 echo "== rate (iperf3 UDP, received rate at pqc-resp)"
-for row in "ltem 1000000 1000" "nbiot 60000 500"; do
+for row in "ltem 1000000 1000" "nbiot 22000 500"; do
     read -r p rate len <<<"$row"
     secs=20; [ "$p" = nbiot ] && secs=40; [ "$quick" = 0 ] || secs=5
     apply "$p"
@@ -116,16 +120,31 @@ for row in "ltem 1 1000 0.02" "ltem 5 1000 0.02" "nbiot 1 300 0.2" "nbiot 5 300 
 done
 LOSS=0 apply lan
 
-echo "== mtu"
-apply mtu1280
-vm pqc-ini "ip route flush cache"
-ok="$(vm pqc-ini "ping -n -M do -s 1252 -c 3 -W 1 $RESP_IP || true" | awk -F', ' '/received/ { split($2, r, " "); print r[1] }')"
-out="$(vm pqc-ini "ping -n -M do -s 1253 -c 3 -W 1 $RESP_IP" 2>&1 || true)"
-apply lan
-vm pqc-ini "ip route flush cache"
-if [ "$ok" -ge 3 ]; then pass "mtu1280: 1280-byte DF packets pass ($ok/3)"; else fail "mtu1280: 1280-byte DF packets: $ok/3 replies"; fi
-if grep -Eq 'mtu ?= ?1280' <<<"$out"; then pass "mtu1280: 1281 bytes trigger fragmentation needed, mtu 1280"
-else fail "mtu1280: no fragmentation needed for 1281 bytes"; echo "$out"; fi
+echo "== mtu (profile mtu1280 and the MTU= parameter, alone and combined)"
+# mtu_case <label> <MTU value or ""> <profile> ...: a DF ping of exactly <mtu> bytes must pass
+# and one byte more must trigger "fragmentation needed" with that mtu. The ICMP payload is
+# mtu - 28 (20 B IP header + 8 B ICMP header).
+mtu_case() {
+    local label="$1" m="$2" ok out
+    shift 2
+    MTU="${m:-1500}" apply "$@"
+    vm pqc-ini "ip route flush cache"
+    ok="$(vm pqc-ini "ping -n -M do -s $((m - 28)) -c 3 -W 2 $RESP_IP || true" | awk -F', ' '/received/ { split($2, r, " "); print r[1] }')"
+    out="$(vm pqc-ini "ping -n -M do -s $((m - 27)) -c 3 -W 2 $RESP_IP" 2>&1 || true)"
+    MTU=1500 apply lan
+    vm pqc-ini "ip route flush cache"
+    if [ "${ok:-0}" -ge 3 ]; then pass "$label: $m-byte DF packets pass ($ok/3)"; else fail "$label: $m-byte DF packets: ${ok:-0}/3 replies"; fi
+    if grep -Eq "mtu ?= ?$m" <<<"$out"; then pass "$label: $((m + 1)) bytes trigger fragmentation needed, mtu $m"
+    else fail "$label: no fragmentation needed for $((m + 1)) bytes"; echo "$out"; fi
+}
+mtu_case mtu1280 1280 mtu1280
+for m in 1400 1280 1200 1100; do mtu_case "MTU=$m" "$m" lan; done
+mtu_case "ltem MTU=1200" 1200 ltem
+mtu_case "fragdrop MTU=1100" 1100 fragdrop
+# MTU=1500 is the default: a 1500-byte DF packet passes.
+MTU=1500 apply lan
+mtu1500="$(vm pqc-ini "ping -n -M do -s 1472 -c 3 -W 2 $RESP_IP || true" | awk -F', ' '/received/ { split($2, r, " "); print r[1] }')"
+if [ "${mtu1500:-0}" -ge 3 ]; then pass "MTU=1500: 1500-byte DF packets pass ($mtu1500/3)"; else fail "MTU=1500: 1500-byte DF packets: ${mtu1500:-0}/3 replies"; fi
 
 echo "== frag"
 apply fragdrop
