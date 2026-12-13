@@ -7,7 +7,8 @@
 #
 #   rtt   pings from pqc-ini to pqc-resp at 0.2 s intervals: median RTT within 2 % of
 #         2 x delay + 2 x serialisation of the 98-byte frame at the profile's rate
-#   rate  iperf3 UDP above the configured rate (ltem 200 %, nbiot 125 %), received rate within 5 % of it
+#   rate  iperf3 UDP above the configured rate (ltem 200 %, nbiot 125 %), median received rate per
+#         second at the server (first 3 s skipped) within 5 % of it
 #   loss  pings at a fixed interval with LOSS=1 and LOSS=5: round-trip loss close to
 #         1 - (1 - p)^2, the loss applied in each direction
 #   mtu   with mtu1280 and with MTU=1400/1280/1200/1100 (alone and on top of ltem and
@@ -96,11 +97,18 @@ for row in "ltem 1000000 1000 20 200" "nbiot 22000 500 30 125"; do
     apply "$p"
     vm pqc-resp "iperf3 -s -1 -D -B $RESP_IP"
     sleep 1
-    got="$(vm pqc-ini "iperf3 -c $RESP_IP -u -b $((rate * load / 100)) -l $len -t $secs -J" \
-        | python3 -c 'import json,sys; e = json.load(sys.stdin)["end"]["sum_received"]; print(round(e["bits_per_second"]), round(e["lost_percent"], 1))' || echo "n/a n/a")"
+    # The median of the server's one-second intervals, skipping the first three: the average
+    # over the whole test includes the seconds before the first datagram has crossed the
+    # delay (1.32 s one way on nbiot) and came out 4-6 % low on nbiot (13 Dec 2026).
+    got="$(vm pqc-ini "iperf3 -c $RESP_IP -u -b $((rate * load / 100)) -l $len -t $secs -J --get-server-output" \
+        | python3 -c '
+import json, re, statistics, sys
+e = json.load(sys.stdin)
+unit = {"": 1, "K": 1e3, "M": 1e6, "G": 1e9}
+rates = [float(v) * unit[u] for v, u in re.findall(r"sec\s+[\d.]+ \w?Bytes\s+([\d.]+) (\w?)bits/sec", e["server_output_text"])]
+print(round(statistics.median(rates[3:])), round(e["end"]["sum_received"]["lost_percent"], 1))' || echo "n/a n/a")"
     read -r bps lost <<<"$got"
-    # sum_received is the rate at the receiver over the time until the queue in pqc-wan has
-    # drained, i.e. the bottleneck rate. It counts UDP payload only; the bottleneck carries payload + 28 B
+    # The server's rate counts UDP payload only; the bottleneck carries payload + 28 B
     # (IP + UDP) + 14 B (Ethernet) per datagram.
     wire="$(awk -v b="$bps" -v l="$len" 'BEGIN { if (b == "n/a") print "n/a"; else printf "%.0f", b * (l + 42) / l }')"
     echo "$p: configured $rate bit/s, received $bps bit/s payload = $wire bit/s on the wire ($lost % dropped at the queue)"
