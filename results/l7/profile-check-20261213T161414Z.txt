@@ -1,0 +1,56 @@
+system:  ini  kernel 6.8.0-142-generic, libc6 2.39-0ubuntu8.9, libssl3t64 3.0.13-0ubuntu3.18
+         resp kernel 6.8.0-142-generic, libc6 2.39-0ubuntu8.9, libssl3t64 3.0.13-0ubuntu3.18
+         wan  kernel 6.8.0-142-generic (nohlt), iproute2 6.1.0-1ubuntu6.4, tcpdump 4.99.4-3ubuntu4.24.04.1, tshark 4.2.2-1.1build3
+profile check, 2026-12-13T16:14:14Z
+host: Apple M3 Pro, lima 2.3.1
+path: pqc-ini 10.10.1.100 -> pqc-wan -> pqc-resp 10.10.2.100; impairment on both egress interfaces of pqc-wan
+netem on pqc-wan: nohlt
+
+== rtt (98-byte frames: 84-byte ICMP echo + 14-byte Ethernet header)
+profile    expected       min    median       p95       max replies
+lan            0.00     0.172     0.377     0.665      14.9 200/200
+PASS  lan: median RTT 0.377 ms
+ltem         101.57       102       102       102       118 200/200
+PASS  ltem: median RTT 102 ms, configured 101.57 ms
+nbiot       2711.27      2712      2712      2712      2713   40/40
+PASS  nbiot: median RTT 2712 ms, configured 2711.27 ms
+nbiot-ce2   8611.27      8612      8612      8612      8613   20/20
+PASS  nbiot-ce2: median RTT 8612 ms, configured 8611.27 ms
+mtu1280        0.00     0.131     0.329     0.447      4.54 200/200
+PASS  mtu1280: median RTT 0.329 ms
+== rate (iperf3 UDP, received rate at pqc-resp)
+ltem: configured 1000000 bit/s, received 960000 bit/s payload = 1000320 bit/s on the wire (32.1 % dropped at the queue)
+PASS  ltem: rate 1000320 bit/s
+nbiot: configured 22000 bit/s, received 20000 bit/s payload = 21680 bit/s on the wire (0 % dropped at the queue)
+PASS  nbiot: rate 21680 bit/s
+== loss (round trip, so the expected loss is 1 - (1 - p)^2)
+ltem LOSS=1 %: 989/1000 replies, round-trip loss 1.10 %, expected 1.99 % (3-sigma band 0.67 .. 3.31 %)
+PASS  ltem loss 1 %
+ltem LOSS=5 %: 924/1000 replies, round-trip loss 7.60 %, expected 9.75 % (3-sigma band 6.94 .. 12.56 %)
+PASS  ltem loss 5 %
+nbiot LOSS=1 %: 289/300 replies, round-trip loss 3.67 %, expected 1.99 % (3-sigma band -0.43 .. 4.41 %)
+PASS  nbiot loss 1 %
+nbiot LOSS=5 %: 277/300 replies, round-trip loss 7.67 %, expected 9.75 % (3-sigma band 4.61 .. 14.89 %)
+PASS  nbiot loss 5 %
+== mtu (profile mtu1280 and the MTU= parameter, alone and combined)
+PASS  mtu1280: 1280-byte DF packets pass (3/3)
+PASS  mtu1280: 1281 bytes trigger fragmentation needed, mtu 1280
+PASS  MTU=1400: 1400-byte DF packets pass (3/3)
+PASS  MTU=1400: 1401 bytes trigger fragmentation needed, mtu 1400
+PASS  MTU=1280: 1280-byte DF packets pass (3/3)
+PASS  MTU=1280: 1281 bytes trigger fragmentation needed, mtu 1280
+PASS  MTU=1200: 1200-byte DF packets pass (3/3)
+PASS  MTU=1200: 1201 bytes trigger fragmentation needed, mtu 1200
+PASS  MTU=1100: 1100-byte DF packets pass (3/3)
+PASS  MTU=1100: 1101 bytes trigger fragmentation needed, mtu 1100
+PASS  ltem MTU=1200: 1200-byte DF packets pass (3/3)
+PASS  ltem MTU=1200: 1201 bytes trigger fragmentation needed, mtu 1200
+PASS  fragdrop MTU=1100: 1100-byte DF packets pass (3/3)
+PASS  fragdrop MTU=1100: 1101 bytes trigger fragmentation needed, mtu 1100
+PASS  MTU=1500: 1500-byte DF packets pass (3/3)
+== frag
+fragmented pings 0/10 replies, unfragmented 10/10, fragments dropped by pqc-wan: 30
+PASS  fragdrop drops fragments only
+
+RESULT: all checks passed
+report: /Users/nepose/Projects/pqc-engineering-thesis/results/l7/profile-check-20261213T161414Z.txt
