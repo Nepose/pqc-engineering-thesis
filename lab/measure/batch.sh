@@ -148,6 +148,7 @@ others="$(limactl list --format '{{.Name}} {{.Status}}' | awk '$2 == "Running" &
 
 name="$id"
 [ "${profiles[*]}" = lan ] || name="$id-$(IFS=-; echo "${profiles[*]}")"
+[ "$auth" = cert ] || name="$name-$auth"   # PSK control batches never share a name with certificate ones
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 out="$REPO/results/raw/$scen/$name-$stamp"
 mkdir -p "$out"
