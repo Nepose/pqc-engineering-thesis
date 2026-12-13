@@ -1,0 +1,48 @@
+diff --git a/src/libstrongswan/plugins/ml/ml_kem.c b/src/libstrongswan/plugins/ml/ml_kem.c
+index add4e914d9..e51caf7f92 100644
+--- a/src/libstrongswan/plugins/ml/ml_kem.c
++++ b/src/libstrongswan/plugins/ml/ml_kem.c
+@@ -121,23 +121,40 @@ static bool get_random(private_key_exchange_t *this, size_t len, uint8_t *out)
+ 	return TRUE;
+ }
+ 
++/**
++ * Bytes of SHAKE-128 output requested per XOF call: three 168-byte blocks, which
++ * is enough for one polynomial in most cases (about 470 bytes on average).
++ */
++#define SAMPLE_NTT_BUF_LEN (3 * 168)
++
+ /**
+  * Generate a pseudorandom element of T_q using the given XOF.
+  *
+  * Algorithm 7 in FIPS 203.
++ *
++ * The XOF is read in large chunks instead of three bytes at a time. Without
++ * EVP_DigestSqueeze() (OpenSSL < 3.3) every XOF call recomputes all output
++ * returned so far, so tiny reads make the matrix expansion quadratic.
+  */
+ static bool sample_ntt(private_key_exchange_t *this, ml_poly_t *ahat)
+ {
+-	uint8_t C[3];
++	uint8_t buf[SAMPLE_NTT_BUF_LEN], *C;
++	size_t pos = sizeof(buf);
+ 	uint16_t d1, d2;
+ 	int j = 0;
+ 
+ 	while (j < ML_KEM_N)
+ 	{
+-		if (!this->shake128->get_bytes(this->shake128, sizeof(C), C))
++		if (pos == sizeof(buf))
+ 		{
+-			return FALSE;
++			if (!this->shake128->get_bytes(this->shake128, sizeof(buf), buf))
++			{
++				return FALSE;
++			}
++			pos = 0;
+ 		}
++		C = buf + pos;
++		pos += 3;
+ 		d1 = C[0] + ((C[1] & 0xf) << 8);
+ 		d2 = (C[1] >> 4) + (C[2] << 4);
+ 		if (d1 < ML_KEM_Q)
