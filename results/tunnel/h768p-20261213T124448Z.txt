@@ -1,0 +1,65 @@
+tunnel check h768p (ecp256-ke1_mlkem768), profile lan, 2026-12-13T12:44:48Z
+scripts: commit e90d2dc
+daemon:  strongSwan swanctl 6.1.0
+system:  ini  kernel 6.8.0-142-generic, libc6 2.39-0ubuntu8.9, libssl3t64 3.0.13-0ubuntu3.16
+         resp kernel 6.8.0-142-generic, libc6 2.39-0ubuntu8.9, libssl3t64 3.0.13-0ubuntu3.16
+         wan  kernel 6.8.0-142-generic (nohlt), iproute2 6.1.0-1ubuntu6.4, tcpdump 4.99.4-3ubuntu4.24.04.1, tshark 4.2.2-1.1build3
+raw:     results/raw/tunnel/h768p-20261213T124448Z
+
+== 1 up
+  h768p: #1, ESTABLISHED, IKEv2, 253c33456914bbaf_i* 19841bf556b1b341_r
+    local  'ini.pqc.lab' @ 10.10.1.100[4500]
+    remote 'resp.pqc.lab' @ 10.10.2.100[4500]
+    AES_GCM_16-256/PRF_HMAC_SHA2_384/ECP_256/KE1_ML_KEM_768
+    established 0s ago
+    h768p-lan: #1, reqid 1, INSTALLED, TUNNEL, ESP:AES_GCM_16-256
+      installed 0s ago
+      in  c4f5464d,      0 bytes,     0 packets
+      out c45f2d4b,      0 bytes,     0 packets
+      local  172.16.1.0/24
+      remote 172.16.2.0/24
+PASS  CHILD_SA installed; swanctl --initiate returned after 11 ms
+== 2 proposal
+PASS  IKE proposal AES_GCM_16-256/PRF_HMAC_SHA2_384/ECP_256/KE1_ML_KEM_768
+== 3 traffic
+PASS  172.16.1.10 -> 172.16.2.10: 5/5 replies
+== 4 esp
+PASS  10 ESP packets on pqc-wan, 0 plaintext LAN packets
+== 5 iperf3 (not captured)
+PASS  TCP through the tunnel: 3137 Mbits/sec
+
+== on the wire: pqc-left, the initiator's side of pqc-wan, decrypted with the session keys
+frame    t [ms] from  IP B IP frag   IKE message              IKE frg payloads                   KE data
+    1       0.0 ini    308           IKE_SA_INIT #0 req               SA KE No Nx6               ecp256 64 B
+    2       1.1 resp   341           IKE_SA_INIT #0 resp              SA KE No CERTREQ Nx7       ecp256 64 B
+    3       2.9 ini   1280           IKE_INTERMEDIATE #1 req  1/2                                
+    4       2.9 ini     98           IKE_INTERMEDIATE #1 req  2/2     KE                         mlkem768 1184 B
+    5       4.3 resp  1185           IKE_INTERMEDIATE #1 resp         KE                         mlkem768 1088 B
+    6       5.1 ini    815           IKE_AUTH #2 req                  IDi CERT CERTREQ IDr AUTH SA TSi TSr Nx7 
+    7       6.6 resp   744           IKE_AUTH #2 resp                 IDr CERT AUTH SA TSi TSr Nx3 
+    8     112.4 ini    140           ESP                              172.16.1.10 > 172.16.2.10 ICMP 
+    9     112.6 resp   140           ESP                              172.16.2.10 > 172.16.1.10 ICMP 
+   10     320.4 ini    140           ESP                              172.16.1.10 > 172.16.2.10 ICMP 
+   11     320.8 resp   140           ESP                              172.16.2.10 > 172.16.1.10 ICMP 
+   12     532.0 ini    140           ESP                              172.16.1.10 > 172.16.2.10 ICMP 
+   13     532.2 resp   140           ESP                              172.16.2.10 > 172.16.1.10 ICMP 
+   14     736.7 ini    140           ESP                              172.16.1.10 > 172.16.2.10 ICMP 
+   15     736.9 resp   140           ESP                              172.16.2.10 > 172.16.1.10 ICMP 
+   16     951.6 ini    140           ESP                              172.16.1.10 > 172.16.2.10 ICMP 
+   17     951.8 resp   140           ESP                              172.16.2.10 > 172.16.1.10 ICMP 
+
+IKE message (exchange MID)   frames IP frags IKE frags   bytes  payloads                   KE data
+IKE_SA_INIT 0 req                 1        -         -     308  SA KE No Nx6               ecp256 64 B
+IKE_SA_INIT 0 resp                1        -         -     341  SA KE No CERTREQ Nx7       ecp256 64 B
+IKE_INTERMEDIATE 1 req            2        -         2    1378  KE                         mlkem768 1184 B
+IKE_INTERMEDIATE 1 resp           1        -         -    1185  KE                         mlkem768 1088 B
+IKE_AUTH 2 req                    1        -         -     815  IDi CERT CERTREQ IDr AUTH SA TSi TSr Nx7 
+IKE_AUTH 2 resp                   1        -         -     744  IDr CERT AUTH SA TSi TSr Nx3 
+total IKE                         7                       4771                             
+handshake on the wire (first IKE_SA_INIT request to IKE_AUTH response): 6.6 ms
+ESP frames: 5 from ini, 5 from resp
+
+== pqc-right, the responder's side: 17 frames, 0 of them IP fragments
+
+RESULT: all checks passed
+report: results/tunnel/h768p-20261213T124448Z.txt
