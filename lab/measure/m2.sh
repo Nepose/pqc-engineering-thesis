@@ -18,6 +18,11 @@
 #      highest rate is sent once, to show what the cookie mechanism leaves of the load.
 # Records go to results/raw/m2/m2-<UTC>/steps.jsonl (one line per step), with batch.json.
 #
+# The load comes from one source address. In cookies mode the per-address threshold
+# (charon.cookie_threshold_ip, 3) therefore triggers first; a flood from spoofed addresses
+# would meet the global threshold (charon.cookie_threshold, 30) instead. Both thresholds count
+# half-open IKE SAs, so the effect on the responder is the same once either is reached.
+#
 # Raw mode is not a recommended configuration; it exposes the per-request cost that the
 # cookie threshold (charon.cookie_threshold) is there to cap. Hybrids carry only their
 # classical key exchange in IKE_SA_INIT, so their ML-KEM cost is not reached by this load;
@@ -55,6 +60,8 @@ fi
 
 git -C "$REPO" diff --quiet HEAD -- lab || die "lab/ has uncommitted changes; commit them first"
 "$LAB/lima/lab.sh" net-check >/dev/null
+others="$(limactl list --format '{{.Name}} {{.Status}}' | awk '$2 == "Running" && $1 !~ /^pqc-/ { print $1 }' | xargs)"
+[ -z "$others" ] || warn "other VMs are running (measurement noise): $others"
 "$LAB/lima/lab.sh" clock >/dev/null
 "$LAB/lima/lab.sh" sync >/dev/null
 
@@ -155,6 +162,7 @@ for ((r = 0; r < rounds; r++)); do
             flood extract /tmp/m2-init.pcap /tmp/m2-init.bin > /dev/null || { vm pqc-ini "tcpdump -n -r /tmp/m2-init.pcap | head -5" >&2; die "$id: no IKE_SA_INIT request captured"; }
             charon_resp="$(vm pqc-resp "$LAB_VM_DIR/swanctl/daemon.sh status")"
             [ "${charon_resp%% *}" = "$build" ] || die "pqc-resp runs '$charon_resp', wanted $build"
+            echo "$build $charon_resp" >> "$out/charon-builds.txt"
 
             resp_mode raw
             for rate in "${rate_list[@]}"; do step "$((r + 1))" "$build" raw "$rate"; done
@@ -175,6 +183,8 @@ cat > "$out/batch.json" <<EOF
   "resp_cpus": $resp_cpus,
   "profile": "lan",
   "commit": "$commit",
+  "charon_resp": $(sort -u "$out/charon-builds.txt" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().splitlines()))'),
+  "versions": $(print_versions 2>/dev/null | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))'),
   "started": "$stamp",
   "ended": "$(date -u +%Y%m%dT%H%M%SZ)"
 }
