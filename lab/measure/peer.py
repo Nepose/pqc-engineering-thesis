@@ -2,8 +2,10 @@
 """Measurement client on a peer (step L6). Run as root inside pqc-ini or pqc-resp.
 
   peer.py stats                       charon's CPU time and memory, as one JSON line
-  peer.py initiate <conn> <child>     one IKE SA + CHILD_SA set-up through VICI, as one JSON line
-  peer.py terminate <conn>            tear the IKE SA down and wait until it is gone
+  peer.py initiate <conn> <child> [timeout=<s>]
+                                      one IKE SA + CHILD_SA set-up through VICI, as one JSON line
+  peer.py terminate <conn> [timeout=<s>]
+                                      tear the IKE SA down and wait until it is gone
   peer.py rekey <conn> <child> <s2|s3|s4|s5> [probe=<dst>:<port>:<interval ms>] [lead=<s>] [timeout=<s>]
                                       one rekeying procedure of an established tunnel, as one JSON line
   peer.py probe-recv <port> [late_ms=20] [idle_s=5] [max_s=60]
@@ -420,10 +422,10 @@ def options(args):
 def main(argv):
     if len(argv) >= 1 and argv[0] == "stats":
         out = charon_stats()
-    elif len(argv) == 3 and argv[0] == "initiate":
-        out = initiate(argv[1], argv[2])
-    elif len(argv) == 2 and argv[0] == "terminate":
-        out = terminate(argv[1])
+    elif len(argv) >= 3 and argv[0] == "initiate":
+        out = initiate(argv[1], argv[2], int(float(options(argv[3:]).get("timeout", 30)) * 1000))
+    elif len(argv) >= 2 and argv[0] == "terminate":
+        out = terminate(argv[1], int(float(options(argv[2:]).get("timeout", 10)) * 1000))
     elif len(argv) >= 4 and argv[0] == "rekey":
         o = options(argv[4:])
         probe = None

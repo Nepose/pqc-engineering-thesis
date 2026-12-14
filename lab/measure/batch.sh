@@ -44,6 +44,9 @@
 # Environment: LOSS (% per direction) and MTU (bytes) go to profiles/apply.sh on pqc-wan.
 # AUTH=psk (or -a psk) activates the PSK variant of the connection (use.sh --psk).
 # PQC_RETRANSMIT_TIMEOUT/_BASE/_TRIES go to use.sh on both peers (charon retransmission timers).
+# SETUP_TIMEOUT (s, default 30) bounds one set-up, one rekey and one tear-down over VICI; the
+# probe receiver gives up 30 s after it. On nbiot-ce2 a hybrid set-up alone takes ~40 s, so
+# raise it there (e.g. 180).
 # BUILD=fix runs charon from /opt/strongswan-fix (swanctl/daemon.sh) on both peers for the
 # batch; the peers go back to the stock build at the end.
 # All of them are recorded in batch.json; unset, nothing changes against the S1 behaviour.
@@ -95,6 +98,8 @@ else
 fi
 case "$probe" in on|off) ;; *) die "-p must be on or off" ;; esac
 case "$interval" in ''|*[!0-9.]*) die "-i must be a number (ms)" ;; esac
+setup_to="${SETUP_TIMEOUT:-30}"
+case "$setup_to" in ''|*[!0-9]*) die "SETUP_TIMEOUT must be an integer (s)" ;; esac
 case "$settle" in ''|*[!0-9.]*) die "-S must be a number (s)" ;; esac
 LOSS="${LOSS:-}" MTU="${MTU:-}"
 case "$LOSS" in *[!0-9.]*) die "LOSS must be a number (percent), got '$LOSS'" ;; esac
@@ -241,18 +246,18 @@ for i in $(seq 1 "$total"); do
     wu="$([ "$i" -le "$warmup" ] && echo true || echo false)"
     if [ "$scen" = s1 ]; then
         r0="$(peer pqc-resp stats)"
-        c="$(peer pqc-ini initiate "$id" "$id-lan")"
+        c="$(peer pqc-ini initiate "$id" "$id-lan" timeout=$setup_to)"
         r1="$(peer pqc-resp stats)"
-        peer pqc-ini terminate "$id" >/dev/null
+        peer pqc-ini terminate "$id" timeout=$setup_to >/dev/null
         printf '{"run": %d, "warmup": %s, "ini": %s, "resp_before": %s, "resp_after": %s}\n' \
             "$i" "$wu" "$c" "$r0" "$r1" >> "$out/client.jsonl"
     else
-        c="$(peer pqc-ini initiate "$id" "$id-lan")"
+        c="$(peer pqc-ini initiate "$id" "$id-lan" timeout=$setup_to)"
         k=null; pr=null; recv_pid=""
         if grep -q '"ok": true' <<<"$c"; then
             sleep "$settle"
             if [ "$probe" = on ]; then
-                vm pqc-resp "ip netns exec lan env STRONGSWAN_VERSION=$STRONGSWAN_VERSION python3 $LAB_VM_DIR/measure/peer.py probe-recv $probe_port" \
+                vm pqc-resp "ip netns exec lan env STRONGSWAN_VERSION=$STRONGSWAN_VERSION python3 $LAB_VM_DIR/measure/peer.py probe-recv $probe_port max_s=$((setup_to + 30))" \
                     > "$out/.probe-recv.json" </dev/null &
                 recv_pid=$!
                 for _ in $(seq 50); do
@@ -261,7 +266,7 @@ for i in $(seq 1 "$total"); do
                 done
             fi
             r0="$(peer pqc-resp stats)"
-            k="$(peer pqc-ini rekey "$id" "$id-lan" "$scen"${probe:+$([ "$probe" = on ] && echo " probe=$RESP_LAN_HOST:$probe_port:$interval")})"
+            k="$(peer pqc-ini rekey "$id" "$id-lan" "$scen" timeout=$setup_to${probe:+$([ "$probe" = on ] && echo " probe=$RESP_LAN_HOST:$probe_port:$interval")})"
             r1="$(peer pqc-resp stats)"
             if [ -n "$recv_pid" ]; then
                 wait "$recv_pid" || true
@@ -271,7 +276,7 @@ for i in $(seq 1 "$total"); do
         else
             r0="$(peer pqc-resp stats)"; r1="$r0"
         fi
-        peer pqc-ini terminate "$id" >/dev/null
+        peer pqc-ini terminate "$id" timeout=$setup_to >/dev/null
         printf '{"run": %d, "warmup": %s, "ini": %s, "rekey": %s, "probe_recv": %s, "resp_before": %s, "resp_after": %s}\n' \
             "$i" "$wu" "$c" "$k" "$pr" "$r0" "$r1" >> "$out/client.jsonl"
     fi
@@ -308,6 +313,7 @@ cat > "$out/batch.json" <<EOF
   "probe": $([ "$probe" = on ] && echo true || echo false),
   "probe_interval_ms": $interval,
   "settle_s": $settle,
+  "setup_timeout_s": $setup_to,
   "runs": $runs,
   "warmup": $warmup,
   "gap_s": $gap,
