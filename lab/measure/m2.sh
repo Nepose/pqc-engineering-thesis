@@ -33,7 +33,7 @@ REPO="$(cd "$LAB/.." && pwd)"
 
 rounds=3 secs=15 drain=8 dry=0
 configs="c1 c2 p768 p1024 h768 h768p"
-rates="250 500 1000 2000 4000 8000"
+rates="250 500 1000 2000 3000 4000"
 while [ $# -gt 0 ]; do
     case "$1" in
         -r) rounds="$2"; shift 2 ;; -c) configs="$2"; shift 2 ;; -R) rates="$2"; shift 2 ;;
@@ -103,7 +103,18 @@ resp_mode() {  # resp_mode raw|cookies
     local conf; [ "$1" = raw ] && conf="$raw" || conf="$cookies"
     vm pqc-resp "cat > /etc/strongswan.d/zzz-pqc-m2.conf && systemctl restart strongswan && for i in \$(seq 50); do swanctl --stats >/dev/null 2>&1 && break; sleep 0.2; done && $LAB_VM_DIR/swanctl/use.sh resp $id >/dev/null" <<<"$conf"
 }
-half_open() { vm pqc-resp "swanctl --stats | sed -n 's/.*IKE_SAs: *\([0-9]*\) total, *\([0-9]*\) half-open.*/\1 \2/p'"; }
+half_open() { vm pqc-resp "timeout 120 swanctl --stats | sed -n 's/.*IKE_SAs: *\([0-9]*\) total, *\([0-9]*\) half-open.*/\1 \2/p'"; }
+# After a step, wait until the responder has no IKE SA left (half-open ones time out after 5 s),
+# so a backlog of a saturated step never spills into the next one. At most 5 min.
+drain_wait() {
+    local i n
+    sleep "$drain"
+    for i in $(seq 60); do
+        n="$(half_open)"; [ "${n%% *}" = 0 ] && return 0
+        sleep 5
+    done
+    warn "$id: the responder still holds IKE SAs ($n) after the drain"
+}
 
 step() {  # step <round> <build> <mode> <rate>
     local r0 r1 f ho t0 t1
@@ -122,7 +133,7 @@ cpu = (b["cpu_usec"] - a["cpu_usec"]) / 1e6
 print(f"    {f['target_rate']:>6.0f}/s sent {f['sent_rate']:>7.1f}/s  responses {f['response_rate']:>7.1f}/s"
       f"  cookies {f['cookie']:>6}  resp CPU {100 * cpu / secs / cpus:5.1f} %  RSS {b['rss_kb']} KiB")
 PY
-    sleep "$drain"
+    drain_wait
 }
 
 info "M2: $rounds rounds x 2 builds x ${#ids[@]} configurations, rates ${rate_list[*]}, ${secs}s per step -> ${out#"$REPO"/}"
