@@ -134,12 +134,12 @@ for ((r = 0; r < rounds; r++)); do
                 vm "pqc-$role" "rm -f /etc/strongswan.d/zzz-pqc-m2.conf; $LAB_VM_DIR/swanctl/daemon.sh $build >/dev/null; systemctl restart strongswan && for i in \$(seq 50); do swanctl --stats >/dev/null 2>&1 && break; sleep 0.2; done; $LAB_VM_DIR/swanctl/use.sh $role $id >/dev/null"
             done
             # One real set-up, captured on pqc-ini; its IKE_SA_INIT request is what flood.py replays.
-            vm pqc-ini "rm -f /tmp/m2-init.pcap; systemctl reset-failed pqc-m2-capture 2>/dev/null || true; systemd-run --quiet --unit=pqc-m2-capture tcpdump -n -U -i $ini_if -w /tmp/m2-init.pcap 'dst host $RESP_IP'; sleep 1"
+            vm pqc-ini "rm -f /tmp/m2-init.pcap; systemctl reset-failed pqc-m2-capture 2>/dev/null || true; systemd-run --quiet --unit=pqc-m2-capture tcpdump -n -U --immediate-mode -i $ini_if -w /tmp/m2-init.pcap 'dst host $RESP_IP'; for i in \$(seq 50); do [ -s /tmp/m2-init.pcap ] && break; sleep 0.1; done; sleep 0.5"
             c="$(peer pqc-ini initiate "$id" "$id-lan")"
             peer pqc-ini terminate "$id" >/dev/null
-            vm pqc-ini "sleep 0.5; systemctl stop pqc-m2-capture"
+            vm pqc-ini "sleep 1; systemctl stop pqc-m2-capture"
             grep -q '"ok": true' <<<"$c" || die "$id: the reference set-up failed: $c"
-            flood extract /tmp/m2-init.pcap /tmp/m2-init.bin > /dev/null
+            flood extract /tmp/m2-init.pcap /tmp/m2-init.bin > /dev/null || { vm pqc-ini "tcpdump -n -r /tmp/m2-init.pcap | head -5" >&2; die "$id: no IKE_SA_INIT request captured"; }
             charon_resp="$(vm pqc-resp "$LAB_VM_DIR/swanctl/daemon.sh status")"
             [ "${charon_resp%% *}" = "$build" ] || die "pqc-resp runs '$charon_resp', wanted $build"
 
