@@ -106,14 +106,16 @@ resp_mode() {  # resp_mode raw|cookies
 half_open() { vm pqc-resp "swanctl --stats | sed -n 's/.*IKE_SAs: *\([0-9]*\) total, *\([0-9]*\) half-open.*/\1 \2/p'"; }
 
 step() {  # step <round> <build> <mode> <rate>
-    local r0 r1 f ho
+    local r0 r1 f ho t0 t1
+    t0="$(perl -MTime::HiRes=time -e 'printf "%.3f", time')"
     r0="$(peer pqc-resp stats)"
     f="$(flood run /tmp/m2-init.bin "$RESP_IP" "$4" "$secs")"
     r1="$(peer pqc-resp stats)"
+    t1="$(perl -MTime::HiRes=time -e 'printf "%.3f", time')"
     ho="$(half_open)"
-    printf '{"round": %s, "build": "%s", "config": "%s", "mode": "%s", "flood": %s, "resp_before": %s, "resp_after": %s, "resp_sas_total_halfopen": "%s", "resp_cpus": %s}\n' \
-        "$1" "$2" "$id" "$3" "$f" "$r0" "$r1" "$ho" "$resp_cpus" >> "$out/steps.jsonl"
-    python3 - "$f" "$r0" "$r1" "$secs" "$resp_cpus" <<'PY'
+    printf '{"round": %s, "build": "%s", "config": "%s", "mode": "%s", "flood": %s, "resp_before": %s, "resp_after": %s, "resp_sas_total_halfopen": "%s", "resp_cpus": %s, "stats_wall_s": %s}\n' \
+        "$1" "$2" "$id" "$3" "$f" "$r0" "$r1" "$ho" "$resp_cpus" "$(awk -v a="$t0" -v b="$t1" 'BEGIN { printf "%.3f", b - a }')" >> "$out/steps.jsonl"
+    python3 - "$f" "$r0" "$r1" "$(awk -v a="$t0" -v b="$t1" 'BEGIN { print b - a }')" "$resp_cpus" <<'PY'
 import json, sys
 f, a, b = (json.loads(x) for x in sys.argv[1:4]); secs, cpus = float(sys.argv[4]), int(sys.argv[5])
 cpu = (b["cpu_usec"] - a["cpu_usec"]) / 1e6
