@@ -58,7 +58,8 @@ Only IPv4 packets addressed to a gateway pass the impairment. ARP and the manage
 
 \begin{table}[!ht] \centering
     \footnotesize
-    \caption{Network profiles: configured values and the values measured on the test bed before the campaigns (13~December 2026). RTT of a 98-byte ping, median; it includes the serialisation of the ping at the profile's rate. Rate measured with UDP above the configured rate, median of one-second intervals at the receiver, on the wire. Data: \texttt{results/l7/profile-check-20261213T161414Z.txt}.}
+    % Provenance: results/l7/profile-check-20261213T161414Z.txt
+    \caption{Network profiles: configured values and the values measured on the test bed before the campaigns. RTT of a 98-byte ping, median; it includes the serialisation of the ping at the profile's rate. Rate measured with UDP above the configured rate, median of one-second intervals at the receiver, on the wire.}
     \label{tab:profiles}
     \begin{tabular}{| l | r | r | r | r | r | l |} \hline
         Profile & \multicolumn{2}{c|}{RTT [ms]} & \multicolumn{2}{c|}{Rate [kbit/s]} & Loss & Source \\
@@ -75,7 +76,7 @@ With added loss, the round-trip loss of pings stayed inside the three-sigma band
 \subsection{Measurement tools and automation}
 \label{sec:method-tools}
 
-One script runs a batch: it applies the profile on the router, restarts both daemons with the configuration under test, starts the captures, performs the runs and joins the client records with the captures into one record per run. During a batch the daemons log only at a low level and do not write keys, so that logging does not land in the measured CPU time. The first run of every batch is a warm-up, recorded but not evaluated. Every batch stores the commit of the scripts, the versions of the kernel and the libraries of all three machines, and the clock offsets of the machines against the host before and after the batch.
+One script runs a batch: it applies the profile on the router, restarts both daemons with the configuration under test, starts the captures, performs the runs and joins the client records with the captures into one record per run. During a batch the daemons log only at a low level and do not write keys, so that logging does not land in the measured CPU time. The first run of every batch is a warm-up, recorded but not evaluated. Every batch records the version of the measurement scripts, the versions of the kernel and the libraries of all three machines, and the clock offsets of the machines against the host before and after the batch, so that each result can be traced back to the software it ran with.
 
 A campaign consists of three rounds. Each round runs one batch of every configuration, in an order rotated by one position from round to round, so that every configuration runs early, in the middle and late, and a slow drift of the host does not line up with one configuration. For S1 a batch has 100 runs, which gives 300 runs per configuration and profile. We report medians with the 5th and 95th percentiles or the interquartile range, because the distributions have long right tails, and we give $N$ in every table.
 
