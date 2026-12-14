@@ -53,6 +53,11 @@
 # keys and debug lines does not land in the measured CPU time. "lab" keeps the L3-L5
 # settings. The drop-in is removed and the daemons restarted at the end.
 set -euo pipefail
+# Keep macOS awake for the whole run: on 13-14 Dec 2026 the host slept inside two batches and
+# the VM clocks fell hours behind. caffeinate -i holds an idle-sleep assertion until we exit.
+if [ -z "${PQC_CAFFEINATED:-}" ] && command -v caffeinate >/dev/null 2>&1; then
+    PQC_CAFFEINATED=1 exec caffeinate -i "$0" "$@"
+fi
 LAB="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="$(cd "$LAB/.." && pwd)"
 . "$LAB/lab.env"
