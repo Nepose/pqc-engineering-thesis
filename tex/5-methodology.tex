@@ -2,14 +2,83 @@
 \section{Evaluation methodology}
 \label{sec:method}
 
+% Voice: first person plural ("we"). Facts from lab/measure/*.py, lab/measure/batch.sh,
+% lab/measure/campaign.sh, lab/profiles/apply.sh and results/l7/profile-check-20261213T161414Z.txt.
+This chapter defines what we measured, under which conditions and how we turned single runs into the numbers of Chapter~\ref{sec:results}. Chapter~\ref{sec:impl} describes the test bed itself.
+
 \subsection{Metrics}
 \label{sec:method-metrics}
-\placeholder{SA establishment time and time per exchange, number and size of IKE messages, IP and IKE fragments, CPU time and memory of the IKE daemon; ESP throughput and latency as a control.}
+
+We measure each procedure in two places: on the wire, where the router captures every packet with one clock, and in the daemons of the two gateways. Table~\ref{tab:metrics} lists the metrics. The wire times are our main time metric, because they contain only the protocol and the work of the daemons between messages. The client time adds the local control interface and, for the pure configurations, the key generation that happens before the first packet.
+
+\begin{table}[!ht] \centering
+    \footnotesize
+    \caption{Metrics recorded for every run. ``Left'' is the capture on the router interface towards the initiator.}
+    \label{tab:metrics}
+    \begin{tabular}{| p{3.4cm} | p{10.6cm} |} \hline
+        Metric & Definition \\ \hline\hline
+        Wire handshake time & From the first \texttt{IKE\_SA\_INIT} request to the last \texttt{IKE\_AUTH} response of the IKE SA, left capture. For rekeys: from the first request to the last response of the procedure; the deletion of the old SA is reported separately. \\ \hline
+        Time per exchange & From the first packet of a request to the last packet of its response, per exchange type (\texttt{IKE\_SA\_INIT}, \texttt{IKE\_INTERMEDIATE}, \texttt{IKE\_AUTH}, \texttt{CREATE\_CHILD\_SA}, \texttt{IKE\_FOLLOWUP\_KE}). \\ \hline
+        Client time & From the initiate (or rekey) command on the initiator's control interface (VICI) to the event that the Child SA is installed. \\ \hline
+        Bytes & IP bytes of all IKE messages of the procedure, both directions, left capture. \\ \hline
+        Fragments & IKE fragments (RFC~7383) and IP fragments per procedure, on both captures. \\ \hline
+        CPU time & CPU time of the IKE daemon of each gateway during the run, read from the control group of its service (user and system time together). \\ \hline
+        Memory & Resident set (\texttt{VmRSS}) and its peak (\texttt{VmHWM}) of each daemon after the run. \\ \hline
+        Service continuity & During a rekey only: UDP packets sent through the tunnel every 10~ms; lost packets and the longest gap between two received packets. \\ \hline
+    \end{tabular}
+\end{table}
+
+A run is valid when the Child SA is installed, the negotiated key exchange is the one the configuration asks for, the responder's daemon did not restart, and both captures hold the complete procedure. For rekeys we also require that the new SA replaced the old one: a Child SA rekey must produce new Child SA SPIs, an IKE SA rekey a new IKE SA that carries the unchanged Child SA, and a reauthentication both. A rekey with a key exchange must show that key exchange in the new Child SA proposal, a rekey without one must not. Invalid runs stay in the raw data with the reason and are reported, not dropped.
 
 \subsection{Test scenarios}
 \label{sec:method-scenarios}
-\placeholder{Initial IKE SA establishment, Child SA rekey with/without key exchange, IKE SA rekey, reauthentication, many SAs towards one responder; network profiles: LAN baseline, emulated IoT links resembling LTE-M or NB-IoT (delay, rate, loss), a 1280-byte bottleneck MTU and a fragment-dropping path; a resource-limited initiator.}
+
+Table~\ref{tab:scenarios} lists the scenarios. S1 is the initial establishment that all previous studies measure. S2 to S5 are the procedures a long-lived tunnel repeats (Table~\ref{tab:rtt}). We trigger every rekey explicitly through the control interface, after the tunnel has been up for one second, so that each procedure runs exactly when it is measured. S2 carries no key exchange and costs the same in every configuration, so it is our control: if S2 differs between configurations, we look for a fault in the measurement before we interpret S3 to S5.
+% TODO: S6 and S7 results pending (M2 in January); remove the rows if they are dropped.
+
+\begin{table}[!ht] \centering
+    \footnotesize
+    \caption{Test scenarios.}
+    \label{tab:scenarios}
+    \begin{tabular}{| l | p{5.2cm} | p{7.6cm} |} \hline
+        ID & Procedure & How it is triggered and what is measured \\ \hline\hline
+        S1 & Initial IKE SA and Child SA & Initiate command on the initiator; the tunnel is torn down after each run. \\ \hline
+        S2 & Child SA rekey without key exchange & Rekey of the Child SA; the ESP proposal carries no key exchange. \\ \hline
+        S3 & Child SA rekey with key exchange & Rekey of the Child SA with the configuration's key exchange in the ESP proposal: \texttt{CREATE\_CHILD\_SA}, plus \texttt{IKE\_FOLLOWUP\_KE} for hybrids. \\ \hline
+        S4 & IKE SA rekey & Rekey of the IKE SA; the Child SA moves to the new IKE SA. \\ \hline
+        S5 & Reauthentication & A new IKE SA from scratch (make-before-break), then deletion of the old one. \\ \hline
+        S6 & Data plane (control) & Throughput and latency through the tunnel; the key exchange should not affect them. \\ \hline
+        S7 & Many SAs towards one responder & The responder's CPU and memory per SA under many parallel establishments. \\ \hline
+    \end{tabular}
+\end{table}
+
+We combine the scenarios with the network profiles of Table~\ref{tab:profiles}. The router applies them to both directions. The LAN profile has no impairment. The NB-IoT profiles take their round-trip times from the largest published indoor measurement campaign, which reports a median of 2.64~s in coverage class CE0 and 8.54~s in CE2~\cite{ista2019}, and their rate from the goodput of about 22~kbit/s measured on a public network by Matz et~al.~\cite{matz2020}. NB-IoT hides residual radio loss behind link-layer retransmission, which appears as delay, so the NB-IoT profiles have no loss by default. We did not find a comparable measured source for LTE-M; its profile uses nominal values and serves as a plausible point between the LAN and NB-IoT. Loss (in per cent per direction), a reduced path MTU and the dropping of IP fragments can be added to any profile.
+
+Only IPv4 packets addressed to a gateway pass the impairment. ARP and the management traffic of the virtual machines bypass it: a radio bearer carries IP end to end and has no ARP, and with ARP delayed by 4.27~s, neighbour entries expired between packets and some packets of the CE2 profile arrived up to 1.1~s late. Before every campaign we check each profile against its configuration; Table~\ref{tab:profiles} gives the values of that check.
+
+\begin{table}[!ht] \centering
+    \footnotesize
+    \caption{Network profiles: configured values and the values measured on the test bed before the campaigns (13~December 2026). RTT of a 98-byte ping, median; it includes the serialisation of the ping at the profile's rate. Rate measured with UDP above the configured rate, median of one-second intervals at the receiver, on the wire. Data: \texttt{results/l7/profile-check-20261213T161414Z.txt}.}
+    \label{tab:profiles}
+    \begin{tabular}{| l | r | r | r | r | r | l |} \hline
+        Profile & \multicolumn{2}{c|}{RTT [ms]} & \multicolumn{2}{c|}{Rate [kbit/s]} & Loss & Source \\
+                & configured & measured & configured & measured & & \\ \hline\hline
+        LAN       & --- & 0.38 & --- & --- & 0 & --- \\ \hline
+        LTE-M     & 101.6 & 102 & 1000 & 1000 & 0 & nominal \\ \hline
+        NB-IoT CE0 & 2711.3 & 2712 & 22 & 21.7 & 0 & \cite{ista2019,matz2020} \\ \hline
+        NB-IoT CE2 & 8611.3 & 8612 & 22 & --- & 0 & \cite{ista2019,matz2020} \\ \hline
+    \end{tabular}
+\end{table}
+
+With added loss, the round-trip loss of pings stayed inside the three-sigma band around $1-(1-p)^2$ for $p = 1\,\%$ and $5\,\%$ on both the LTE-M and the NB-IoT profile. With a reduced MTU of 1400, 1280, 1200 or 1100~bytes, a packet of exactly that size passed with the don't-fragment bit set, and one byte more triggered the ICMP message ``fragmentation needed'' with the right MTU. With fragment dropping, fragmented pings received no reply and unfragmented ones did.
 
 \subsection{Measurement tools and automation}
 \label{sec:method-tools}
-\placeholder{Tools, scripts, number of repetitions, statistical treatment.}
+
+One script runs a batch: it applies the profile on the router, restarts both daemons with the configuration under test, starts the captures, performs the runs and joins the client records with the captures into one record per run. During a batch the daemons log only at a low level and do not write keys, so that logging does not land in the measured CPU time. The first run of every batch is a warm-up, recorded but not evaluated. Every batch stores the commit of the scripts, the versions of the kernel and the libraries of all three machines, and the clock offsets of the machines against the host before and after the batch.
+
+A campaign consists of three rounds. Each round runs one batch of every configuration, in an order rotated by one position from round to round, so that every configuration runs early, in the middle and late, and a slow drift of the host does not line up with one configuration. For S1 a batch has 100 runs, which gives 300 runs per configuration and profile. We report medians with the 5th and 95th percentiles or the interquartile range, because the distributions have long right tails, and we give $N$ in every table.
+
+The host must be idle while a campaign runs. In the pilot campaign, a cloud synchronisation process slowed one round by 5--7\,\%; later, a document build on the host overlapped the first 40~seconds of one batch. We repeated such batches and kept the spoiled ones apart with a note. Absolute times can also move by a few per cent between days, so we compare configurations only within one campaign.
+
+Two builds of strongSwan~6.1.0 are installed on each gateway: the stock build and a build with a patched ML-KEM sampler (Section~\ref{sec:results-initial-xof}). A switch on the gateway chooses the daemon binary and leaves the configuration, the service, its control group and the control interface unchanged, and every batch records which binary ran on each gateway. All results use the stock build unless a table says otherwise.

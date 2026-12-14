@@ -62,13 +62,13 @@
 
 The measurements of this section come from scenario~S1 on the LAN profile. One campaign interleaved three batches of 100 runs per configuration, rotated so that every configuration ran early, in the middle and late. One warm-up run per batch preceded the measured runs and is excluded. Every measured run was valid: the intended proposal was negotiated and the capture was complete. Table~\ref{tab:res-s1-lan} lists the distributions, Figures~\ref{fig:res-s1-lan-time} and~\ref{fig:res-s1-lan-bytes} show the same data. The optional baseline C2 (P-256) stayed within 4\,\% of C1 on every metric and is left out of both.
 
-On the LAN, the wire handshake took a median of 2.03~ms for C1 and 5.31~ms for H1024. The client set-up, which adds the daemon and control-interface overhead, took 3.48~ms and 6.75~ms. This confirms the expected effect ``Establishment: time and CPU'': the cost grows with the parameter set, and a hybrid is slower than a pure configuration of the same level because it performs one more exchange. The initiator's CPU time grew from 1.53~ms (C1) to 3.11~ms (H1024), the responder's from 1.24~ms to 2.76~ms. Memory stayed flat: the daemon's resident set after establishment was 11.2--11.5~MiB in every configuration, and the peak of H1024 was 2.4\,\% above C1.
+On the LAN, the wire handshake took a median of 2.03~ms for C1 and 5.31~ms for H1024. The client set-up, which adds the daemon and control-interface overhead, took 3.48~ms and 6.75~ms. The time result matches the expected effect ``Establishment: time and CPU'': a hybrid is slower than the pure configuration of the same level, because it performs one more exchange. The CPU result does not. We expected the CPU time per handshake to grow only moderately, yet the initiator's doubled from 1.53~ms (C1) to 3.11~ms (H1024) and the responder's grew from 1.24~ms to 2.76~ms. Even P768, with the same two exchanges as C1, cost 0.74~ms more. We traced this to the ML-KEM implementation of the strongSwan build rather than to the algorithm; the subsection on the implementation cost below gives the evidence. Memory stayed flat: the daemon's resident set after establishment was 11.2--11.5~MiB in every configuration, and the peak of H1024 was 2.4\,\% above C1.
 
 The bytes confirm the expected effect ``Establishment: messages and bytes''. Pure configurations keep two exchanges and grow \texttt{IKE\_SA\_INIT}, from 260/293~B for C1 to 1816/1849~B for P1024. Hybrids keep the classical \texttt{IKE\_SA\_INIT} of 276/309~B and carry ML-KEM in \texttt{IKE\_INTERMEDIATE}; for H1024 its request and response measured 1762~B each. \texttt{IKE\_AUTH} was identical in every configuration, 816~B towards the responder and 744~B back, because only the key exchange varies. Figure~\ref{fig:res-s1-lan-bytes} stacks the same data by exchange.
 
 The expected effect ``Establishment: size limits'' is confirmed. P1024 exceeds the 1500-byte MTU in \texttt{IKE\_SA\_INIT} and was IP-fragmented in every run: four fragments on the left capture, two per direction. P768 fits into 1500 bytes, P512 into 1500 and 1280. The hybrids fragment inside IKE instead: H768 split its \texttt{IKE\_INTERMEDIATE} request into two IKE fragments and H1024 into four, so no message exceeded the MTU on the wire. H512 needed no fragmentation at all.
 
-One mechanism is visible in the gap between client set-up and wire handshake. For the classical and hybrid configurations the gap is constant at about 1.45~ms, the daemon and control-interface overhead. For the pure configurations it grows with the parameter set, to 2.80~ms for P1024, because ML-KEM \emph{KeyGen} runs before the first packet and is invisible on the wire.
+One mechanism is visible in the gap between client set-up and wire handshake. For the classical and hybrid configurations the gap is constant at about 1.45~ms, the daemon and control-interface overhead. For the pure configurations it grows with the parameter set, to 2.80~ms for P1024, because ML-KEM \emph{KeyGen} runs before the first packet and is invisible on the wire. This gap was the first hint that KeyGen cost far more than it should.
 
 For an operator, the absolute times are small: every configuration establishes in a few milliseconds on an unimpaired path. What differs is what the constrained profiles of Section~\ref{sec:results-network} amplify: bytes, fragments and round trips. The configuration recommendations of Section~\ref{sec:reco-config} build on both.
 
@@ -102,9 +102,101 @@ For an operator, the absolute times are small: every configuration establishes i
     \label{fig:res-s1-lan-bytes}
 \end{figure}
 
+\subsubsection*{Hybrids on NIST curves and a pre-shared-key control}
+\label{sec:results-initial-nist}
+
+% Voice: first person plural ("we"), as a sample for the voice decision.
+% Data: results/raw/s1/{c2,h768p,h1024m}-20261213T1*, {c2,h768p}-psk-20261213T1*;
+% campaign lists results/raw/s1/campaign-lan-20261213T135955Z.tsv and -T141959Z.tsv.
+We measured H768p and H1024m in a second LAN campaign on 13~December 2026, with C2 as their classical baseline. The procedure was the one above: three interleaved batches of 100 runs per configuration, one warm-up run each. In the same session we repeated C2 and H768p with a pre-shared key in place of the certificates. All 1500 runs were valid. Absolute times can move by a few per cent from one day to the next, so we compare configurations only within this campaign and not with Table~\ref{tab:res-s1-lan}. Table~\ref{tab:res-s1-lan-nist} lists the results.
+
+The hybrid on P-256 took 4.35~ms on the wire against 2.20~ms for C2, so ML-KEM-768 roughly doubled the handshake. In bytes the step is larger: 4772~B against 2177~B. The extra \texttt{IKE\_INTERMEDIATE} exchange carried 1378~B towards the responder, split into two IKE fragments, and 1185~B back, the same pattern as H768 in the first campaign. H1024m was the slowest configuration we measured on the LAN, at 7.36~ms and 4.38~ms of initiator CPU time. ML-KEM-1024 explains only part of this. The rest appears to come from P-384, which the OpenSSL~3.0 build of the test bed computes more slowly than P-256 or X25519; we have not yet separated the two costs.
+% TODO: dh_speed for ecp384 vs ecp256 and curve25519 (stock build) to confirm the P-384 share.
+
+The pre-shared key removed 920~B from \texttt{IKE\_AUTH}, which shrank from 816/744~B to 357/281~B, together with about 0.5~ms of wire time and 0.5~ms of initiator CPU. The cost of ML-KEM did not change: H768p took 2.15~ms of wire time and 0.97~ms of initiator CPU more than C2 under both authentication methods. The hybrid key exchange adds a fixed cost on top of authentication. Its share of the handshake grows when authentication gets cheaper: with a pre-shared key, the bytes that ML-KEM added made up 2595 of 3850, two thirds of the handshake. This matters for constrained links, where bytes rather than milliseconds decide (Section~\ref{sec:results-network}).
+
+\begin{table}[!ht] \centering
+    \footnotesize
+    \caption{Initial establishment (scenario S1) on the LAN profile for the hybrids on NIST curves, with C2 as baseline and a pre-shared-key (PSK) control. $N=300$ runs per row in three interleaved batches, second campaign (13~December 2026); not comparable in absolute time with Table~\ref{tab:res-s1-lan}. Columns as in Table~\ref{tab:res-s1-lan}. Data: \texttt{results/raw/s1/}, measurement scripts at commit \texttt{179947b}.}
+    \label{tab:res-s1-lan-nist}
+    \begin{tabular}{| l | r | r | r | r | r | r | r |} \hline
+        ID & Est. & Median [ms] & p95 [ms] & IKE B & IKE frag. & IP frag. & CPU [ms] \\ \hline\hline
+        C2          & 300/300 & 2.20 & 3.01 & 2177 & 0 & 0 & 1.66 \\ \hline
+        H768p       & 300/300 & 4.35 & 5.44 & 4772 & 2 & 0 & 2.63 \\ \hline
+        H1024m      & 300/300 & 7.36 & 8.77 & 5797 & 4 & 0 & 4.38 \\ \hline
+        C2, PSK     & 300/300 & 1.66 & 2.21 & 1255 & 0 & 0 & 1.18 \\ \hline
+        H768p, PSK  & 300/300 & 3.81 & 4.99 & 3850 & 2 & 0 & 2.15 \\ \hline
+    \end{tabular}
+\end{table}
+
+\subsubsection*{Cost of the ML-KEM implementation}
+\label{sec:results-initial-xof}
+
+% Data: results/bench/ke-speed-20261211T105852Z.txt (stock, pqc-ini);
+% notes/reports/strongswan-xof-variant.md (stock vs patch, pqc-base, same hour);
+% M1 campaigns results/raw/s1/campaign-lan-20261213T15*.tsv and -T160059Z.tsv;
+% batch c1-20261213T155628Z excluded (LaTeX build on the host), replaced by c1-20261213T161200Z.
+To find where the CPU time went, we timed each key-exchange operation in isolation with the \texttt{dh\_speed} tool of strongSwan, on the same libraries the daemon uses (2000 rounds, five repetitions). ML-KEM-768 \emph{KeyGen} took 0.714~ms and \emph{Encaps} 0.716~ms, while \emph{Decaps} took 0.030~ms and one X25519 operation 0.027~ms. The three ML-KEM operations do comparable arithmetic, so a factor of 24 between \emph{KeyGen} and \emph{Decaps} pointed at something outside the algorithm.
+
+The cause is in how the \texttt{ml} plugin of strongSwan~6.1.0 builds the public matrix. It samples the matrix from a SHAKE-128 stream and reads that stream three bytes at a time. With OpenSSL~3.0, the version Ubuntu~24.04 ships, every read of an extendable-output function recomputes the output from the start, so expanding the matrix costs time quadratic in its length. \emph{KeyGen} and \emph{Encaps} expand the matrix and pay this cost, \emph{Decaps} in this implementation does not. We wrote a patch of a few lines that reads the stream in chunks of three SHAKE-128 blocks (504~bytes) and hands out three bytes at a time from that buffer. The output stream is unchanged: the ML-KEM test vectors of strongSwan still pass, and both peers derive the same secret. With the patch, \emph{KeyGen} of ML-KEM-768 took 0.028~ms, 26 times less, and \emph{Decaps} and X25519 did not change. Linking the unpatched code against OpenSSL~3.5 gave similar times. The release 6.2.0 and the development branch of strongSwan still read three bytes at a time.
+% TODO when filed: cite the upstream issue.
+
+We then repeated the establishment campaign with both builds on the LAN, again with three interleaved batches of 100 runs per configuration. The builds alternated from round to round and only the daemon binary changed; configuration, unit, cgroup and control interface stayed the same. One batch had to be repeated because a document build ran on the host during it. Table~\ref{tab:res-s1-lan-xof} shows the result. With the patched build, P768 established in 2.06~ms with 1.57~ms of initiator CPU, the same as C1 (2.11~ms, 1.59~ms). P1024 was 0.05~ms slower than C1. The gap between client set-up and wire handshake of the pure configurations shrank to that of C1, about 1.5~ms, because \emph{KeyGen} no longer delays the first packet. H768 remained 0.66~ms slower than C1, the price of the additional \texttt{IKE\_INTERMEDIATE} exchange and its two IKE fragments.
+
+So the expected effect holds for ML-KEM itself: on an unimpaired path its computation is negligible next to the cost of the extra exchange. It does not hold for the strongSwan~6.1.0 that an operator gets on a current long-term-support distribution. There, every \emph{KeyGen} or \emph{Encaps} of ML-KEM-768 costs about 0.7~ms of CPU. On a gateway that sets up one tunnel this is irrelevant. It matters for a responder that accepts many \texttt{IKE\_SA\_INIT} requests, because \emph{Encaps} runs before the initiator is authenticated, and for gateways with slow CPUs. The other measurements of this chapter use the stock build, because that is what is deployed; where the patch changes a conclusion, we say so.
+
+\begin{table}[!ht] \centering
+    \footnotesize
+    \caption{Initial establishment (scenario S1) on the LAN profile with the stock strongSwan~6.1.0 and with the patched build that reads SHAKE-128 in 504-byte chunks. $N=300$ runs per row in three batches, builds alternating per round (13~December 2026). Wire time from the first \texttt{IKE\_SA\_INIT} request to the last \texttt{IKE\_AUTH} response on \texttt{pqc-wan}; CPU of the \texttt{charon} daemons. Data: \texttt{results/raw/s1/}, measurement scripts at commit \texttt{bac9508} (the repeated C1 batch at \texttt{a8009fb}, with the same measurement scripts).}
+    \label{tab:res-s1-lan-xof}
+    \begin{tabular}{| l | l | r | r | r | r | r |} \hline
+        ID & Build & Wire [ms] & p95 [ms] & Set-up [ms] & CPU init. [ms] & CPU resp. [ms] \\ \hline\hline
+        C1    & stock   & 2.07 & 2.35 & 3.58 & 1.56 & 1.26 \\ \hline
+        C1    & patched & 2.11 & 2.62 & 3.65 & 1.59 & 1.28 \\ \hline
+        P768  & stock   & 2.84 & 3.88 & 5.13 & 2.34 & 2.01 \\ \hline
+        P768  & patched & 2.06 & 2.33 & 3.57 & 1.57 & 1.25 \\ \hline
+        P1024 & stock   & 3.39 & 3.71 & 6.21 & 2.88 & 2.55 \\ \hline
+        P1024 & patched & 2.16 & 2.92 & 3.71 & 1.62 & 1.29 \\ \hline
+        H768  & stock   & 4.18 & 4.71 & 5.67 & 2.53 & 2.21 \\ \hline
+        H768  & patched & 2.77 & 3.85 & 4.28 & 1.82 & 1.50 \\ \hline
+    \end{tabular}
+\end{table}
+
 \subsection{Rekeying and reauthentication}
 \label{sec:results-rekey}
-\placeholder{Results per rekeying procedure.}
+
+% Data: results/raw/s{2,3,4,5}/campaign-lan-20261213T193307Z.tsv, -20261213T204114Z.tsv,
+% -20261214T074511Z.tsv, -20261214T085321Z.tsv; reruns s2/c1-20261214T100142Z,
+% s3/h768p-20261214T100454Z, s3/p1024-20261214T100806Z; excluded batches in */excluded/.
+We measured the four rekeying procedures S2 to S5 on the LAN in one campaign on 13--14~December 2026: seven configurations, three interleaved batches of 50 rekeys each per procedure, 4200 rekeys in total, all valid. We repeated three batches. A document build ran on the host during one of them, and the host went to sleep during the other two, which left the clocks of the virtual machines hours behind. During every rekey a probe sent a UDP packet through the tunnel every 10~ms. Table~\ref{tab:res-rekey-lan} lists the results.
+
+The Child SA rekey without key exchange (S2) is our control. Its messages had 430~bytes in every configuration, and the CPU time of both daemons was the same within 0.04~ms. Its wire time was not quite flat: 0.55~ms for C1 against 0.60 to 0.68~ms for the other configurations, consistently in all three batches. The difference is below 0.15~ms and small next to the effects below, but the control should not show it, and we have not found its cause yet.
+% TODO: explain the S2 offset (IKE SA state size? order effect?) before the final version.
+
+With a key exchange, a rekey behaves like a small establishment, as we expected. A hybrid Child SA rekey (S3) adds the \texttt{IKE\_FOLLOWUP\_KE} exchange and took 2.76~ms for H768 against 1.45~ms for P768. Here the pure configurations come out cheaper than the hybrids with the same parameter set, by one round trip, while carrying almost the same bytes: 2928~B for P768 and 3123~B for H768. Unlike \texttt{IKE\_SA\_INIT}, \texttt{CREATE\_CHILD\_SA} is encrypted, so its ML-KEM data can be split into IKE fragments. P768 and P1024 used four IKE fragments and no IP fragment, whereas P1024 needed IP fragmentation in S1. The IKE SA rekey (S4) showed the same pattern, about 100~bytes smaller because it carries no traffic selectors. Reauthentication (S5) cost what the initial establishment costs: 1.92~ms and 2113~B for C1, 5.29~ms and 5669~B for H1024, with the same bytes as in Table~\ref{tab:res-s1-lan}. The expected effect ``Rekeying'' is confirmed.
+
+No probe packet was lost during any of the 4200 rekeys. The longest gap between two received packets was 11~ms in the median rekey, the probe interval plus jitter. In 75 rekeys a gap exceeded 30~ms, at most 255~ms, but none of these gaps overlapped the rekey itself: they fell up to half a second before or after it and come from the scheduling of the virtual machines on the host. On an unimpaired path, rekeying with ML-KEM therefore does not interrupt the protected traffic at a resolution of 10~ms. Whether this holds on the constrained links is the question of Section~\ref{sec:results-network}.
+
+The bytes add up over the lifetime of a tunnel. As an illustration, a gateway that rekeys its Child SA with a key exchange once an hour sends and receives about 4.6~MB a year for this with C1 and 27~MB with H768. For a smart meter on an NB-IoT tariff with a small data volume, this difference can matter more than any time in this chapter (Section~\ref{sec:reco-config}).
+% Hourly PFS rekey is an assumption for the illustration: 526 B x 8760 = 4.61 MB, 3123 B x 8760 = 27.4 MB.
+
+\begin{table}[!ht] \centering
+    \footnotesize
+    \caption{Rekeying and reauthentication on the LAN profile, $N=150$ rekeys per cell in three interleaved batches (13--14~December 2026). Wire time from the first request to the last response of the procedure on \texttt{pqc-wan}, without the deletion of the old SA; bytes are IP bytes of the IKE messages of the procedure. Hybrids need four messages in S3 and S4 and six in S5, the others two and four. Data: \texttt{results/raw/s2}--\texttt{s5}, measurement scripts at commit \texttt{bacdce1} (the three repeated batches at \texttt{aac1d79}, which only keeps the host awake).}
+    \label{tab:res-rekey-lan}
+    \begin{tabular}{| l | r | r | r | r | r | r | r |} \hline
+        & S2 & \multicolumn{2}{c|}{S3 Child SA + KE} & \multicolumn{2}{c|}{S4 IKE SA} & \multicolumn{2}{c|}{S5 reauth.} \\
+        ID & [ms] & [ms] & [B] & [ms] & [B] & [ms] & [B] \\ \hline\hline
+        C1    & 0.55 & 0.68 & 526  & 0.55 & 426  & 1.92 & 2113 \\ \hline
+        C2    & 0.60 & 0.73 & 590  & 0.63 & 490  & 2.02 & 2177 \\ \hline
+        P768  & 0.68 & 1.45 & 2928 & 1.33 & 2731 & 2.60 & 4321 \\ \hline
+        P1024 & 0.66 & 2.03 & 3792 & 1.91 & 3692 & 3.23 & 5225 \\ \hline
+        H768  & 0.66 & 2.76 & 3123 & 2.78 & 3023 & 4.06 & 4708 \\ \hline
+        H768p & 0.68 & 2.83 & 3187 & 2.80 & 3087 & 4.14 & 4772 \\ \hline
+        H1024 & 0.68 & 3.85 & 4084 & 3.87 & 3984 & 5.29 & 5669 \\ \hline
+    \end{tabular}
+\end{table}
+
 % Expected effect: "Rekeying". Child SA rekey without KE is the control:
 % if it differs between configurations, look for a measurement fault first.
 

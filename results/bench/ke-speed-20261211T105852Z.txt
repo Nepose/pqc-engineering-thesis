@@ -1,0 +1,33 @@
+# dh_speed (strongSwan 6.1.0 scripts/, same libstrongswan as charon), plugins: random nonce openssl ml drbg kdf; 2000 rounds x 5; ops/s of thread CPU time
+# host: lima-pqc-ini kernel 6.8.0-142-generic; libc6 2.39-0ubuntu8.9; libssl3t64 3.0.13-0ubuntu3.16; OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
+# A = initiator get_public_key (KeyGen for ML-KEM); S = A^b = responder (Encaps); S = B^a = initiator shared secret (Decaps)
+CURVE_25519:	A = g^a/s:  34800.8 | S = A^b/s:  31642.8 | S = B^a/s:  33377.0
+ECP_256:	A = g^a/s:  37338.1 | S = A^b/s:  13621.3 | S = B^a/s:  14351.6
+ML_KEM_512:	A = g^a/s:   2981.9 | S = A^b/s:   2988.5 | S = B^a/s:  46834.4
+ML_KEM_768:	A = g^a/s:   1358.4 | S = A^b/s:   1349.9 | S = B^a/s:  33053.2
+ML_KEM_1024:	A = g^a/s:    773.2 | S = A^b/s:    767.5 | S = B^a/s:  24750.3
+CURVE_25519:	A = g^a/s:  35356.4 | S = A^b/s:  32458.6 | S = B^a/s:  33097.7
+ECP_256:	A = g^a/s:  38303.8 | S = A^b/s:  14186.7 | S = B^a/s:  15122.3
+ML_KEM_512:	A = g^a/s:   3022.2 | S = A^b/s:   2990.3 | S = B^a/s:  46898.4
+ML_KEM_768:	A = g^a/s:   1362.8 | S = A^b/s:   1350.0 | S = B^a/s:  32986.6
+ML_KEM_1024:	A = g^a/s:    758.1 | S = A^b/s:    684.7 | S = B^a/s:  20597.3
+CURVE_25519:	A = g^a/s:  32182.2 | S = A^b/s:  32419.2 | S = B^a/s:  32798.0
+ECP_256:	A = g^a/s:  37627.6 | S = A^b/s:  14219.8 | S = B^a/s:  14456.8
+ML_KEM_512:	A = g^a/s:   2877.1 | S = A^b/s:   2611.8 | S = B^a/s:  45978.9
+ML_KEM_768:	A = g^a/s:   1332.9 | S = A^b/s:   1357.9 | S = B^a/s:  32875.6
+ML_KEM_1024:	A = g^a/s:    702.4 | S = A^b/s:    723.4 | S = B^a/s:  22593.2
+CURVE_25519:	A = g^a/s:  36457.4 | S = A^b/s:  32305.2 | S = B^a/s:  29923.2
+ECP_256:	A = g^a/s:  36778.4 | S = A^b/s:  14218.0 | S = B^a/s:  14032.1
+ML_KEM_512:	A = g^a/s:   2661.9 | S = A^b/s:   2978.8 | S = B^a/s:  47025.2
+ML_KEM_768:	A = g^a/s:   1218.9 | S = A^b/s:   1342.6 | S = B^a/s:  32455.3
+ML_KEM_1024:	A = g^a/s:    771.8 | S = A^b/s:    768.2 | S = B^a/s:  24070.8
+CURVE_25519:	A = g^a/s:  36796.8 | S = A^b/s:  33335.4 | S = B^a/s:  32636.5
+ECP_256:	A = g^a/s:  37869.6 | S = A^b/s:  14375.3 | S = B^a/s:  15179.4
+ML_KEM_512:	A = g^a/s:   3011.9 | S = A^b/s:   3020.7 | S = B^a/s:  46383.3
+ML_KEM_768:	A = g^a/s:   1368.6 | S = A^b/s:   1362.0 | S = B^a/s:  32776.1
+ML_KEM_1024:	A = g^a/s:    761.8 | S = A^b/s:    727.0 | S = B^a/s:  24261.0
+# openssl speed -seconds 2 ecdsap256 ecdhx25519
+                              sign    verify    sign/s verify/s
+ 256 bits ecdsa (nistp256)   0.0000s   0.0000s  69572.2  25264.0
+                              op      op/s
+ 253 bits ecdh (X25519)   0.0000s  39772.5

@@ -2,7 +2,7 @@
 \section{Background and state of the art}
 \label{sec:sota}
 
-This chapter leads from the problem to the gap that this thesis addresses. It introduces the quantum threat and ML-KEM, IPsec and IKEv2, and the IETF specifications that add post-quantum key exchange to IKEv2. It closes with the implementations and measurements published so far and the gap they leave.
+This chapter leads from the problem to the gap we address. It introduces the quantum threat and ML-KEM, IPsec and IKEv2, and the IETF specifications that add post-quantum key exchange to IKEv2. It closes with the implementations and measurements published so far and the gap they leave.
 
 %---------------------------------------------------------------------------
 \subsection{The quantum threat and ML-KEM}
@@ -10,7 +10,7 @@ This chapter leads from the problem to the gap that this thesis addresses. It in
 
 Virtually all deployed public-key cryptography (RSA, Diffie--Hellman, ECDSA) rests on the hardness of integer factorisation or of the discrete logarithm problem. In 1994 Shor showed that a sufficiently large quantum computer solves both in polynomial time~\cite{shor1997}. A \emph{cryptographically relevant quantum computer} (CRQC) would therefore break every classical key exchange and signature scheme in use today. Symmetric primitives are affected far less. Grover's algorithm~\cite{grover1996} offers only a quadratic speed-up for exhaustive key search, which longer keys compensate for (e.g.\ AES-256 instead of AES-128). Encrypted traffic therefore remains secure if its keys were established in a quantum-resistant way.
 
-The handshake of a VPN uses public-key cryptography in two ways that are not equally urgent. The \textbf{key exchange} is exposed to the \emph{harvest now, decrypt later} (HNDL) attack: a passive adversary records the handshake together with the encrypted traffic today and, once a CRQC becomes available, recovers the session keys and decrypts the recording. \textbf{Authentication} only has to resist forgery \emph{at the moment} the handshake takes place, so a signature broken in the future does not compromise past sessions. Key exchange therefore has to migrate first, while authentication can stay classical for now. This thesis deals with the key exchange of a VPN.
+The handshake of a VPN uses public-key cryptography in two ways that are not equally urgent. The \textbf{key exchange} is exposed to the \emph{harvest now, decrypt later} (HNDL) attack: a passive adversary records the handshake together with the encrypted traffic today and, once a CRQC becomes available, recovers the session keys and decrypts the recording. \textbf{Authentication} only has to resist forgery \emph{at the moment} the handshake takes place, so a signature broken in the future does not compromise past sessions. Key exchange therefore has to migrate first, while authentication can stay classical for now. Our subject is the key exchange of a VPN.
 
 In August 2024 NIST published the first three post-quantum standards: FIPS~203 (ML-KEM, a key-encapsulation mechanism derived from CRYSTALS-Kyber)~\cite{fips203}, FIPS~204 (ML-DSA)~\cite{fips204} and FIPS~205 (SLH-DSA)~\cite{fips205}, the latter two being signature schemes. Under NIST's transition timeline, quantum-vulnerable key establishment and signatures (at 112 bits of classical security or more) are deprecated after 2030 and disallowed after 2035~\cite{nistir8547}.
 
@@ -24,6 +24,7 @@ A key-encapsulation mechanism (KEM) such as ML-KEM is not a drop-in replacement 
         Method & Category & Initiator & Responder \\ \hline\hline
         X25519~\cite{rfc8031}           & classical (ECDH) & 32   & 32   \\ \hline
         P-256~\cite{rfc5903}            & classical (ECDH) & 64   & 64   \\ \hline
+        P-384~\cite{rfc5903}            & classical (ECDH) & 96   & 96   \\ \hline
         MODP-3072~\cite{rfc3526}        & classical (FFDH) & 384  & 384  \\ \hline
         ML-KEM-512~\cite{fips203}       & post-quantum     & 800  & 768  \\ \hline
         ML-KEM-768~\cite{fips203}       & post-quantum     & 1184 & 1088 \\ \hline
@@ -44,7 +45,7 @@ IPsec is a suite of protocols that protects traffic at the IP layer, most common
 ESP can protect a packet only when both gateways hold the same keys and use the same algorithms. An administrator could configure them by hand, but RFC~4301 notes that manual keying is practical in small, static environments and does not scale well~\cite{rfc4301}. In practice the SAs are therefore created by a separate protocol, the \emph{Internet Key Exchange} (IKE). Before any traffic is protected, the two gateways run IKE over UDP (port 500, or 4500 behind NAT). They agree on algorithms, establish a shared secret over the untrusted network, authenticate each other and derive the keys of the SAs. Later, IKE replaces these keys before the SAs expire. IKE runs in user space, for example in the strongSwan or Libreswan daemon, and forms the \emph{control plane}. Post-quantum cryptography changes only this control plane. ESP itself is unchanged.
 
 \paragraph{From IKEv1 to IKEv2.}
-The first version of IKE~\cite{rfc2409} set up keys in two phases with several modes and was widely criticised for its complexity. Its successor, IKEv2, was first specified in RFC~4306~\cite{rfc4306} and is now defined by RFC~7296~\cite{rfc7296}, an Internet Standard. The two versions do not interoperate, and the post-quantum extensions of Section~\ref{sec:sota-pqc-ike} exist for IKEv2 only. The rest of this thesis therefore uses IKE to mean IKEv2.
+The first version of IKE~\cite{rfc2409} set up keys in two phases with several modes and was widely criticised for its complexity. Its successor, IKEv2, was first specified in RFC~4306~\cite{rfc4306} and is now defined by RFC~7296~\cite{rfc7296}, an Internet Standard. The two versions do not interoperate, and the post-quantum extensions of Section~\ref{sec:sota-pqc-ike} exist for IKEv2 only. In the rest of this work, IKE means IKEv2.
 
 \paragraph{How IKEv2 works.}
 \label{sec:sota-ike}
@@ -112,7 +113,7 @@ Post-quantum public keys and ciphertexts are 24 to 49 times larger than X25519 v
 
 \paragraph{Pure ML-KEM.}
 \label{sec:sota-mlkem}
-The use of ML-KEM in IKEv2 is specified in the Internet-Draft \texttt{draft-ietf-\allowbreak ipsecme-\allowbreak ikev2-\allowbreak mlkem}~\cite{ikev2mlkem}. This thesis refers to revision~09 (July 2026), in the RFC Editor queue as of December 2026.
+The use of ML-KEM in IKEv2 is specified in the Internet-Draft \texttt{draft-ietf-\allowbreak ipsecme-\allowbreak ikev2-\allowbreak mlkem}~\cite{ikev2mlkem}. We refer to revision~09 (July 2026), in the RFC Editor queue as of December 2026.
 % TODO before submission: check the datatracker; if published, cite the RFC.
 The draft registers three Transform Type~4 (key exchange method) identifiers: 35 (\texttt{ml-kem-512}), 36 (\texttt{ml-kem-768}) and 37 (\texttt{ml-kem-1024}). Its asymmetric roles fit the request/response pattern of IKEv2, in which the initiator speaks first. The initiator runs \emph{KeyGen} and sends the encapsulation key in \texttt{KEi}. The responder runs \emph{Encaps} and returns the ciphertext in \texttt{KEr}. The resulting shared secret takes the place of $g^{ir}$ in all key derivations. On its own in \texttt{IKE\_SA\_INIT}, the draft allows ML-KEM without reservation only for ML-KEM-512, whose messages are unlikely to exceed common path MTUs. Implementations that use UDP and do not perform path MTU (PMTU) discovery \emph{should not} place ML-KEM-768 or ML-KEM-1024 in \texttt{IKE\_SA\_INIT} when the path MTU is unknown or restricted. Over a reliable transport for IKE, or with a guaranteed path MTU, any parameter set may be used there~\cite{ikev2mlkem}. The proposals in \texttt{IKE\_SA\_INIT} are protected only by the \texttt{AUTH} payload of \texttt{IKE\_AUTH}, which uses classical signatures. An active attacker who can forge them, for example with a CRQC, could therefore steer the peers towards a classical-only proposal unnoticed, so the draft recommends rejecting proposals without ML-KEM from peers known to support it~\cite{ikev2mlkem}.
 
@@ -154,7 +155,7 @@ For the rekeys that carry a key exchange, RFC~9370 removes the single-KE limit o
 \paragraph{Preshared keys and authentication.}
 \label{sec:sota-ppk}
 \label{sec:sota-pqauth}
-Two further mechanisms exist but are not the focus of this thesis. RFC~8784 defines a \emph{Post-quantum Preshared Key} (PPK), a long secret shared by both peers that is mixed into the key derivation, and RFC~9867 also allows a PPK to be mixed in during \texttt{IKE\_INTERMEDIATE} and \texttt{CREATE\_CHILD\_SA} exchanges~\cite{rfc8784,rfc9867}. A PPK needs no new algorithm, but it requires out-of-band distribution of a secret for every pair of peers: a full mesh of $n$ gateways needs $n(n-1)/2$ keys, 4950 for 100 gateways. Section~\ref{sec:reco-ppk} discusses when it is still worth deploying. Post-quantum signatures (ML-DSA~\cite{fips204}, SLH-DSA~\cite{fips205}) for IKEv2 authentication are specified in \texttt{draft-ietf-\allowbreak ipsecme-\allowbreak ikev2-\allowbreak pqc-auth}~\cite{ikev2pqcauth}, also in the RFC Editor queue as of December 2026. As explained in Section~\ref{sec:sota-quantum}, authentication is not exposed to HNDL, and larger certificates and signatures enlarge only the \texttt{IKE\_AUTH} messages, which RFC~7383 can already fragment. Since version~6.2 (December 2026), strongSwan also implements ML-DSA authentication~\cite{strongswan}.
+Two further mechanisms exist, but we do not focus on them. RFC~8784 defines a \emph{Post-quantum Preshared Key} (PPK), a long secret shared by both peers that is mixed into the key derivation, and RFC~9867 also allows a PPK to be mixed in during \texttt{IKE\_INTERMEDIATE} and \texttt{CREATE\_CHILD\_SA} exchanges~\cite{rfc8784,rfc9867}. A PPK needs no new algorithm, but it requires out-of-band distribution of a secret for every pair of peers: a full mesh of $n$ gateways needs $n(n-1)/2$ keys, 4950 for 100 gateways. Section~\ref{sec:reco-ppk} discusses when it is still worth deploying. Post-quantum signatures (ML-DSA~\cite{fips204}, SLH-DSA~\cite{fips205}) for IKEv2 authentication are specified in \texttt{draft-ietf-\allowbreak ipsecme-\allowbreak ikev2-\allowbreak pqc-auth}~\cite{ikev2pqcauth}, also in the RFC Editor queue as of December 2026. As explained in Section~\ref{sec:sota-quantum}, authentication is not exposed to HNDL, and larger certificates and signatures enlarge only the \texttt{IKE\_AUTH} messages, which RFC~7383 can already fragment. Since version~6.2 (December 2026), strongSwan also implements ML-DSA authentication~\cite{strongswan}.
 
 %---------------------------------------------------------------------------
 \subsection{Related work and research gap}
@@ -176,9 +177,9 @@ Two open-source IKEv2 daemons for Linux, strongSwan~\cite{strongswan} and Libres
 % TODO: re-check versions before submission.
 
 \paragraph{Published measurements.}
-Table~\ref{tab:relwork} lists the measurements of post-quantum IKEv2 known to the author.
+Table~\ref{tab:relwork} lists the measurements of post-quantum IKEv2 that we know of.
 \begin{table}[!ht] \centering
-    \caption{Published measurements of post-quantum IKEv2. All studies measure only the establishment of the first IKE SA (and Child SA); this thesis also measures all rekeys and reauthentication.}
+    \caption{Published measurements of post-quantum IKEv2. All studies measure only the establishment of the first IKE SA (and Child SA); we also measure all rekeys and reauthentication.}
     \label{tab:relwork}
     \scriptsize
     \begin{tabular}{| p{0.18\linewidth} | p{0.47\linewidth} | p{0.25\linewidth} |} \hline
@@ -213,7 +214,7 @@ Table~\ref{tab:relwork} lists the measurements of post-quantum IKEv2 known to th
         GSMA PQ.06~\cite{gsmaPq06}
             & vendor prototype between base stations, up to 520 IKE SAs; X25519 + 7 $\times$ ML-KEM-1024 (RSA-4096)
             & not studied \\ \hline\hline
-        \textbf{This thesis}
+        \textbf{This work}
             & unmodified strongSwan~6.1, virtual machines (arm64); X25519 vs.\ pure ML-KEM and X25519 + ML-KEM, 512/768/1024 (ECDSA, constant)
             & LAN, emulated LTE-M-/NB-IoT-like links, fragment-dropping path \\ \hline
     \end{tabular}
@@ -235,4 +236,4 @@ On the ARM Cortex-M4, the reference platform of the pqm4 benchmark, a complete M
 Gateways also remain in the field for many years. By Mosca's inequality~\cite{mosca2018}, data is at risk whenever $x + y > z$, where $x$ is the time it must remain confidential, $y$ the time needed to migrate and $z$ the time until a CRQC exists. Crypto-agility, meaning that the key exchange can be replaced by a software update, is therefore a prerequisite for IoT.
 
 \paragraph{Research gap.}
-First, all the IKEv2 studies in Table~\ref{tab:relwork} measure only the \emph{initial} establishment of an SA. Bahaa-Eldin et al.\ exclude rekeying~\cite{bahaaeldin2026}, and Minimal IKE does not support it~\cite{dezuane2026}. Yet a long-lived tunnel performs the procedures of Table~\ref{tab:rtt} many times, and under RFC~9370 each of them gains a round trip and fragmented messages. Second, the studies place ML-KEM either in \texttt{IKE\_SA\_INIT} or in \texttt{IKE\_INTERMEDIATE}. To the author's knowledge, none compares the two placements for all three parameter sets in the same implementation, although the placement decides whether a message can be fragmented at the IKE layer (Section~\ref{sec:sota-mlkem}). Third, the closest study~\cite{twardokus2025} changes the key exchange and the authentication at the same time and compares against MODP-2048, and Rahul et al.\ compare post-quantum variants only, so neither isolates the cost of hybrid key exchange against a modern classical baseline. Finally, Herzinger et al.\ emulate links down to 1~Mbit/s with RTTs up to 400~ms~\cite{herzinger2026}, but, to the author's knowledge, no study emulates the RTT of more than a second and the rate of tens of kbit/s of NB-IoT-like links, a reduced path MTU, or a path that drops IP fragments. This thesis addresses these four points (Chapter~\ref{sec:analysis}).
+First, all the IKEv2 studies in Table~\ref{tab:relwork} measure only the \emph{initial} establishment of an SA. Bahaa-Eldin et al.\ exclude rekeying~\cite{bahaaeldin2026}, and Minimal IKE does not support it~\cite{dezuane2026}. Yet a long-lived tunnel performs the procedures of Table~\ref{tab:rtt} many times, and under RFC~9370 each of them gains a round trip and fragmented messages. Second, the studies place ML-KEM either in \texttt{IKE\_SA\_INIT} or in \texttt{IKE\_INTERMEDIATE}. As far as we know, none compares the two placements for all three parameter sets in the same implementation, although the placement decides whether a message can be fragmented at the IKE layer (Section~\ref{sec:sota-mlkem}). Third, the closest study~\cite{twardokus2025} changes the key exchange and the authentication at the same time and compares against MODP-2048, and Rahul et al.\ compare post-quantum variants only, so neither isolates the cost of hybrid key exchange against a modern classical baseline. Finally, Herzinger et al.\ emulate links down to 1~Mbit/s with RTTs up to 400~ms~\cite{herzinger2026}, but no study we know of emulates the RTT of more than a second and the rate of tens of kbit/s of NB-IoT-like links, a reduced path MTU, or a path that drops IP fragments. We address these four points (Chapter~\ref{sec:analysis}).
