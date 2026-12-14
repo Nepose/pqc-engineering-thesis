@@ -2,14 +2,17 @@
 # A measurement campaign of one scenario (S1 by default): several batches per configuration, interleaved.
 # Run on the macOS host with nothing else running (no other VMs, no builds, no checks).
 # Usage: [LOSS=<%>] [MTU=<bytes>] [AUTH=cert|psk] [BUILD=stock|fix] lab/measure/campaign.sh [-r <rounds>] [-n <runs>]
-#            [-s s1|s2|s3|s4|s5] [-c "<id> <id> ..."] [<profile> ...]
+#            [-s s1|s2|s3|s4|s5] [-i <probe interval ms>] [-c "<id> <id> ..."] [<profile> ...]
 #   lab/measure/campaign.sh                        3 rounds x 8 configurations x 100 runs, LAN, S1
 #   lab/measure/campaign.sh -c "c1 p768 h768" ltem
 #   LOSS=5 lab/measure/campaign.sh -s s2 ltem      Child SA rekey over ltem with 5 % loss per direction
 #   MTU=1200 lab/measure/campaign.sh ltem fragdrop MTU 1200 bottleneck
 # LOSS (default 0) and MTU (default 1500) are passed to every batch.sh call, which hands
 # them to profiles/apply.sh (see there). -s is passed to batch.sh as "-s <scenario>"
-# (only when it is not s1, the scenario batch.sh has always run).
+# (only when it is not s1, the scenario batch.sh has always run). -i goes to batch.sh as the
+# ESP probe interval of the rekey scenarios (raise it on nbiot, or the probe fills the link).
+# SETUP_TIMEOUT and PQC_RETRANSMIT_* reach batch.sh through the environment; a retransmit
+# timeout is added to the name of the campaign list.
 # Each round runs every configuration once (one batch.sh call), in an order rotated by one
 # position per round, so that every configuration runs early, in the middle and late, and
 # slow drift of the host does not line up with a configuration.
@@ -26,11 +29,11 @@ REPO="$(cd "$LAB/.." && pwd)"
 . "$LAB/lab.env"
 . "$LAB/lib.sh"
 
-rounds=3 runs=100 scenario=s1
+rounds=3 runs=100 scenario=s1 interval=""
 configs="c1 c2 p512 p768 p1024 h512 h768 h1024"
-while getopts "r:n:c:s:" opt; do
+while getopts "r:n:c:s:i:" opt; do
     case "$opt" in
-        r) rounds="$OPTARG" ;; n) runs="$OPTARG" ;; c) configs="$OPTARG" ;; s) scenario="$OPTARG" ;;
+        r) rounds="$OPTARG" ;; n) runs="$OPTARG" ;; c) configs="$OPTARG" ;; s) scenario="$OPTARG" ;; i) interval="$OPTARG" ;;
         *) sed -n '2,15p' "$0"; exit 1 ;;
     esac
 done
@@ -40,6 +43,7 @@ case "$LOSS" in ''|*[!0-9.]*) die "LOSS must be a number (percent), got '$LOSS'"
 case "$MTU" in ''|*[!0-9]*) die "MTU must be an integer, got '$MTU'" ;; esac
 export LOSS MTU
 sopt=(); [ "$scenario" = s1 ] || sopt=(-s "$scenario")
+[ -z "$interval" ] || sopt+=(-i "$interval")
 shift $((OPTIND - 1))
 profiles=("$@")
 [ "${#profiles[@]}" -gt 0 ] || profiles=(lan)
@@ -54,6 +58,7 @@ stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 tag="$(IFS=-; echo "${profiles[*]}")"
 [ "$LOSS" = 0 ] || tag="$tag-loss$LOSS"
 [ "$MTU" = 1500 ] || tag="$tag-mtu$MTU"
+[ -z "${PQC_RETRANSMIT_TIMEOUT:-}" ] || tag="$tag-rt$PQC_RETRANSMIT_TIMEOUT"
 list="$REPO/results/raw/$scenario/campaign-$tag-$stamp.tsv"
 mkdir -p "$(dirname "$list")"
 printf 'round\tposition\tconfig\tscenario\tloss\tmtu\tbatch\texit\n' > "$list"
