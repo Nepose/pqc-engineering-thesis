@@ -207,10 +207,51 @@ The bytes add up over the lifetime of a tunnel. As an illustration, a gateway th
 
 \subsection{Constrained platforms and IoT link profiles}
 \label{sec:results-network}
-\placeholder{Behaviour under emulated IoT links (delay, loss, rate, reduced MTU), on a fragment-dropping path and with a resource-limited initiator; conditions under which establishment fails.}
+\placeholder{Behaviour under a reduced MTU, on a fragment-dropping path, on the NB-IoT profiles and with a resource-limited initiator; conditions under which establishment fails.}
 % Expected effect: "Constrained links". Report the measured RTT of each
 % profile next to the nominal one (netem on pqc-wan adds about 5 ms per
 % direction, see the L0 report).
+
+\subsubsection*{Packet loss on the LTE-M profile}
+\label{sec:results-loss}
+% Provenance: results/raw/s1/campaign-ltem-20261214T220021Z.tsv (0 %, scripts 348e4c3),
+% campaign-ltem-loss1-20261215T091802Z.tsv and campaign-ltem-loss5-20261215T103559Z.tsv
+% (1 % and 5 %, scripts c37eebb); tidy data analysis/data/s1-ltem-loss{0,1,5}-runs.csv.
+% The first 1 % and 5 % campaigns (night 14/15 Dec) are in results/raw/s1/excluded/.
+We measured scenario~S1 on the LTE-M profile with 0, 1 and 5\,\% loss in each direction. Each loss rate was one campaign of three interleaved batches of 100 runs per configuration, as on the LAN. Of the 6300 measured runs, 6299 established. Table~\ref{tab:res-s1-ltem-loss} and Figure~\ref{fig:res-s1-ltem-loss} show the results.
+
+Without loss, the set-up took a median of 0.22~s for C1 and 0.35~s for H1024: two or three round trips of the profile, measured at 101.6~ms, plus the transmission at 1~Mbit/s. Loss hardly moved the median. At 5\,\% it stayed within 5~ms of the value without loss in every configuration, because most runs lost no packet. Loss showed in the tail. A run that lost one packet waited for the retransmission timer of strongSwan, 4~s by default, and took about 4.2~s. A run that lost a packet in two different exchanges took about 8.3~s, and one that lost the same message twice about 11.4~s, after 4 and then 7.2~s. Figure~\ref{fig:res-s1-ltem-loss} shows steps at exactly these times. At 5\,\% loss, the p95 was 4.2~s for C1 and P768 and 8.3 to 8.4~s for P1024 and the hybrids.
+
+The share of delayed runs followed the number of IP packets in the handshake. Without loss, a C1 or P768 handshake had four IP packets. P1024 had six, because its \texttt{IKE\_SA\_INIT} is IP-fragmented. H768 had seven and H1024 eight, because of \texttt{IKE\_INTERMEDIATE} and its IKE fragments. If every packet is lost independently with probability $p$, a handshake of $n$ packets is delayed with probability $1-(1-p)^n$. The measured shares were close to this estimate. At 5\,\% loss, 17.7\,\% of the C1 runs were delayed against 18.5\,\% expected, 31.7\,\% of the H768 runs against 30.2\,\%, and 30.0\,\% of the H1024 runs against 33.7\,\%. With 300 runs per cell, the standard error of a share near 25\,\% is about 2.5 percentage points. The differences between neighbouring configurations, such as H768 and H1024, are therefore within the noise, but the difference between C1 and the hybrids is not. At 1\,\% loss the same effect already moved the p95: for P1024 and the hybrids more than 5\,\% of the runs were delayed, so their p95 jumped to 4.25 to 4.36~s, while C1, C2 and P768 kept a p95 of 0.22 to 0.24~s.
+
+The one failed run was a C1 run at 5\,\% loss. Its \texttt{IKE\_AUTH} exchange failed four times in a row, and the next retransmission would have been sent after about 47~s, beyond the 30~s limit of the measurement client. The run would probably have established later; we count it as failed.
+
+The result confirms the expected effect ``Constrained links'' for loss: loss is amplified by the number of packets of a handshake. What a lost packet costs, however, is set by the retransmission timer and not by the link. On this profile, one round trip takes 0.1~s, while one lost packet costs 4~s. A hybrid sends about twice as many packets as C1 and was delayed in about one handshake in three at 5\,\% loss, against one in six for C1. The LTE-M profile uses nominal values (Section~\ref{sec:method-scenarios}), so the absolute times should be read as an example. The relation between packets and delays does not depend on them. For an operator, the retransmission timer and the time limits of the systems that wait for a tunnel matter more on a lossy link than the choice between configurations of similar size (Section~\ref{sec:reco-config}).
+
+\begin{table}[!ht] \centering
+    \footnotesize
+    % Provenance: see the comment at the start of this subsection.
+    \caption{Initial establishment (scenario S1) on the LTE-M profile with 0, 1 and 5\,\% loss per direction, $N=300$ runs per configuration and loss rate in three interleaved batches. Packets are the IP packets of the handshake without loss. A run counts as delayed when its set-up took more than 1~s; the estimate in parentheses is $1-(1-p)^n$ for $n$ packets and loss rate $p$. Est.\ counts the runs of all three loss rates.}
+    \label{tab:res-s1-ltem-loss}
+    \begin{tabular}{| l | r | r | r | r | r | r | r |} \hline
+        & & \multicolumn{3}{c|}{p95 [s]} & \multicolumn{2}{c|}{Delayed runs [\%]} & \\
+        ID & Packets & 0\,\% & 1\,\% & 5\,\% & 1\,\% & 5\,\% & Est. \\ \hline\hline
+        C1    & 4 & 0.22 & 0.22 & 4.23 & 2.0 (3.9) & 17.7 (18.5) & 899/900 \\ \hline
+        C2    & 4 & 0.22 & 0.22 & 4.24 & 4.0 (3.9) & 22.3 (18.5) & 900/900 \\ \hline
+        P768  & 4 & 0.24 & 0.24 & 4.25 & 3.0 (3.9) & 20.7 (18.5) & 900/900 \\ \hline
+        P1024 & 6 & 0.25 & 4.25 & 8.26 & 5.3 (5.9) & 24.7 (26.5) & 900/900 \\ \hline
+        H768  & 7 & 0.34 & 4.35 & 8.36 & 5.7 (6.8) & 31.7 (30.2) & 900/900 \\ \hline
+        H768p & 7 & 0.35 & 4.35 & 8.36 & 6.0 (6.8) & 29.0 (30.2) & 900/900 \\ \hline
+        H1024 & 8 & 0.35 & 4.36 & 8.36 & 8.7 (7.7) & 30.0 (33.7) & 900/900 \\ \hline
+    \end{tabular}
+\end{table}
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=\linewidth]{results-s1-ltem-loss}
+    \caption{Initial establishment on the LTE-M profile with 0, 1 and 5\,\% loss per direction: share of the $N=300$ runs per configuration that had not yet established after a given time (logarithmic time axis). The steps at about 4, 8 and 11~s are the retransmission timer of strongSwan. C2 and H768p lie close to C1 and H768 and are left out. Same data as Table~\ref{tab:res-s1-ltem-loss}.}
+    \label{fig:res-s1-ltem-loss}
+\end{figure}
 
 \subsection{Discussion}
 \label{sec:results-discussion}

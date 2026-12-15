@@ -56,9 +56,9 @@
         \node[below left, font=\scriptsize, inner sep=1pt] at (10.9,2.4) {.100};
         % optional device limit
         \node[font=\scriptsize, align=center] at (1.85,-0.5) {IoT device profile: optional\\CPU and memory limit on charon};
-        \node[font=\scriptsize, align=center] at (12.75,-0.5) {identical binaries:\\both peers cloned from \texttt{pqc-base}};
+        \node[font=\scriptsize, align=center] at (12.75,-0.5) {identical binaries:\\both peers cloned from one build machine};
     \end{tikzpicture}
-    \caption{Test bed topology. IKE (UDP 500 and 4500) and ESP between 10.10.1.100 and 10.10.2.100 always pass through \texttt{pqc-wan}, where the network profiles are applied and all packets are captured. The grey hosts are network namespaces inside the gateways, whose traffic the tunnel protects. Addresses as in \texttt{lab/lab.env}.}
+    \caption{Test bed topology. IKE (UDP 500 and 4500) and ESP between 10.10.1.100 and 10.10.2.100 always pass through \texttt{pqc-wan}, where the network profiles are applied and all packets are captured. The grey hosts are network namespaces inside the gateways, whose traffic the tunnel protects.}
     \label{fig:lab-topology}
 \end{figure}
 
