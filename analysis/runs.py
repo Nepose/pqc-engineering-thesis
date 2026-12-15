@@ -38,7 +38,7 @@ def exchange_bytes(wire, name):
     cols = EXCHANGE_BYTES[name]
     for e in (wire.get("exchanges") or []):
         if e.get("exchange") == name:
-            return e["request"]["bytes"], e["response"]["bytes"]
+            return ((e.get("request") or {}).get("bytes"), (e.get("response") or {}).get("bytes"))
     return (0, 0) if name != "IKE_INTERMEDIATE" else (None, None)
 
 
@@ -55,6 +55,8 @@ def batch_rows(batch_dir, round_=None, position=None):
             "scenario": batch["scenario"],
             "config": batch["config"],
             "profile": profile,
+            "loss_pct": batch.get("loss_pct", 0),
+            "mtu": batch.get("mtu", 1500),
             "batch": batch_dir.name,
             "round": round_,
             "position": position,
@@ -93,9 +95,10 @@ def main(argv):
     if src.suffix == ".tsv":
         lines = src.read_text().splitlines()
         rows = []
+        header = lines[0].split("\t")
         for line in lines[1:]:
-            rnd, pos, cfg, batch, _exit = line.split("\t")
-            rows += batch_rows(src.parent / batch, int(rnd), int(pos))
+            f = dict(zip(header, line.split("\t")))
+            rows += batch_rows(src.parent / f["batch"], int(f["round"]), int(f["position"]))
     else:
         rows = batch_rows(src)
 
@@ -107,7 +110,7 @@ def main(argv):
     print(f"{len(df)} runs ({len(valid)} valid, not warm-up) -> {out}")
     cols = ["setup_ms", "wire_ms", "ike_bytes", "cpu_ini_ms"]
     summary = valid.groupby("config")[cols].median().reindex(
-        ["c1", "c2", "c3", "p512", "p768", "p1024", "h512", "h768", "h1024", "h1024m"]).dropna(how="all")
+        ["c1", "c2", "c3", "p512", "p768", "p1024", "h512", "h768", "h768p", "h1024", "h1024m"]).dropna(how="all")
     print(summary.round(2).to_string())
 
 
