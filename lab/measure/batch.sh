@@ -248,9 +248,9 @@ for i in $(seq 1 "$total"); do
         r0="$(peer pqc-resp stats)"
         c="$(peer pqc-ini initiate "$id" "$id-lan" timeout=$setup_to)"
         r1="$(peer pqc-resp stats)"
-        peer pqc-ini terminate "$id" timeout=$setup_to >/dev/null
-        printf '{"run": %d, "warmup": %s, "ini": %s, "resp_before": %s, "resp_after": %s}\n' \
-            "$i" "$wu" "$c" "$r0" "$r1" >> "$out/client.jsonl"
+        t="$(peer pqc-ini terminate "$id" timeout=$setup_to)"
+        printf '{"run": %d, "warmup": %s, "ini": %s, "resp_before": %s, "resp_after": %s, "terminate": %s}\n' \
+            "$i" "$wu" "$c" "$r0" "$r1" "$t" >> "$out/client.jsonl"
     else
         c="$(peer pqc-ini initiate "$id" "$id-lan" timeout=$setup_to)"
         k=null; pr=null; recv_pid=""
@@ -276,9 +276,9 @@ for i in $(seq 1 "$total"); do
         else
             r0="$(peer pqc-resp stats)"; r1="$r0"
         fi
-        peer pqc-ini terminate "$id" timeout=$setup_to >/dev/null
-        printf '{"run": %d, "warmup": %s, "ini": %s, "rekey": %s, "probe_recv": %s, "resp_before": %s, "resp_after": %s}\n' \
-            "$i" "$wu" "$c" "$k" "$pr" "$r0" "$r1" >> "$out/client.jsonl"
+        t="$(peer pqc-ini terminate "$id" timeout=$setup_to)"
+        printf '{"run": %d, "warmup": %s, "ini": %s, "rekey": %s, "probe_recv": %s, "resp_before": %s, "resp_after": %s, "terminate": %s}\n' \
+            "$i" "$wu" "$c" "$k" "$pr" "$r0" "$r1" "$t" >> "$out/client.jsonl"
     fi
     printf '\r  run %d/%d' "$i" "$total"
     sleep "$gap"

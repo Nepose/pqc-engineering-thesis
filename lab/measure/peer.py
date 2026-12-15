@@ -135,9 +135,25 @@ def terminate(conn, timeout_ms=10000):
     session = vici.Session()
     if find_ike(session, conn) is None:
         return {"conn": conn, "terminated": False}
-    for _ in session.terminate({"ike": conn, "timeout": timeout_ms, "loglevel": -1}):
-        pass
-    return {"conn": conn, "terminated": find_ike(session, conn) is None}
+    record = {"conn": conn, "error": None, "forced": False}
+    try:
+        for _ in session.terminate({"ike": conn, "timeout": timeout_ms, "loglevel": -1}):
+            pass
+    except vici.exception.CommandException as e:
+        # Under packet loss the response to the DELETE can be lost. The responder has already
+        # removed the SA and ignores the retransmits, so the initiator waits until it gives up,
+        # long after the timeout. The set-up was measured before, so only the clean-up failed.
+        record["error"] = str(e)
+    if find_ike(session, conn) is not None:
+        # Remove it locally, without a DELETE, so the next run starts from no IKE SA.
+        try:
+            for _ in session.terminate({"ike": conn, "force": "yes", "timeout": -1, "loglevel": -1}):
+                pass
+        except vici.exception.CommandException as e:
+            record["error"] = f'{record["error"]}; force: {e}'
+        record["forced"] = True
+    record["terminated"] = find_ike(session, conn) is None
+    return record
 
 
 # --- Rekeying (scenarios S2-S5) -------------------------------------------------------------------
