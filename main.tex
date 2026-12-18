@@ -23,6 +23,8 @@
 \facultyeiti    % Wydział Elektroniki i Technik Informacyjnych
 \EngineerThesis % Praca inżynierska
 \langeng        % Praca w języku angielskim
+\shorthandoff{:;!?} % English text; the French babel shorthands break listings captions
+\lstset{basicstyle=\ttfamily\scriptsize, columns=fullflexible, keepspaces=true, breaklines=true} % appendix config listings
 
 \begin{document}
 
@@ -187,7 +189,131 @@
 \clearpage
 \appendix{Test environment configuration}
 \label{app:config}
-\placeholder{Full IKEv2 daemon configuration files for the classical and hybrid setups.}
+Every swanctl configuration of the test bed is generated from one matrix, so the compared configurations cannot drift apart. The matrix (Listing~\ref{lst:matrix}) names each configuration and its key exchange; \texttt{render.sh} turns a matrix row into the swanctl connection of the initiator or the responder. The IKE proposal is \texttt{aes256gcm16-prfsha384} plus the key exchange of the row, and the ESP proposal is \texttt{aes256gcm16}, in every configuration: only the key exchange varies (Section~\ref{sec:analysis-algorithms}). Rekeying and reauthentication are disabled (\texttt{rekey\_time = 0}, \texttt{reauth\_time = 0}), because the measurement scripts trigger each procedure explicitly (Section~\ref{sec:method-scenarios}). The pre-shared-key control of Section~\ref{sec:results-initial-nist} is a rendering option; the shared secret is derived at run time from the lab certification authority and is never stored in the repository.
+
+Listing~\ref{lst:matrix} shows the matrix as it lies in the repository. Configuration \texttt{c3} (P-384 as a classical baseline) is defined there but not part of the compared configurations of Table~\ref{tab:configs}; no campaign uses it.
+
+\begin{lstlisting}[caption={The configuration matrix of the test bed.},label={lst:matrix}]
+# Configuration matrix (thesis Section 3.5), tab-separated. Only the key exchange varies.
+# "ke1_" = additional key exchange (RFC 9370), carried in IKE_INTERMEDIATE.
+#id     ke                      role
+c1      x25519                  classical baseline
+c2      ecp256                  3GPP classical baseline
+c3      ecp384                  optional baseline, NIST P-384
+p512    mlkem512                pure PQ
+p768    mlkem768                pure PQ (IP fragmentation of IKE_SA_INIT expected on small-MTU paths)
+p1024   mlkem1024               pure PQ (IP fragmentation of IKE_SA_INIT expected at MTU 1500)
+h512    x25519-ke1_mlkem512     hybrid
+h768    x25519-ke1_mlkem768     hybrid (main configuration)
+h1024   x25519-ke1_mlkem1024    hybrid
+h768p   ecp256-ke1_mlkem768     hybrid, 3GPP NDS/IP mandatory combination
+h1024m  ecp384-ke1_mlkem1024    hybrid, classical part matched in strength (P-384 + ML-KEM-1024), optional axis
+\end{lstlisting}
+
+\begin{lstlisting}[caption={The connection template used by the rendering script.},label={lst:template}]
+# Configuration @ID@: @ROLE_NOTE@
+connections {
+    @ID@ {
+        version = 2
+        local_addrs = @LOCAL_ADDR@
+        remote_addrs = @REMOTE_ADDR@
+        proposals = @IKE_PROPOSAL@
+        fragmentation = yes
+        # Rekeying is triggered explicitly by scenarios S2-S5.
+        rekey_time = 0
+        reauth_time = 0
+        local {
+            @AUTH_LOCAL@
+            id = @LOCAL_ID@
+        }
+        remote {
+            @AUTH_REMOTE@
+            id = @REMOTE_ID@
+        }
+        children {
+            @ID@-lan {
+                local_ts = @LOCAL_TS@
+                remote_ts = @REMOTE_TS@
+                esp_proposals = @ESP_PROPOSAL@
+                mode = tunnel
+                rekey_time = 0
+            }
+        }
+    }
+}
+\end{lstlisting}
+
+Listing~\ref{lst:c1} and Listing~\ref{lst:h768} show the rendered connections of the initiator for the classical baseline and the main hybrid configuration. The two differ only in the \texttt{proposals} line. The responder side differs from the initiator only in addresses and identities; the S3 scenario adds the configuration's key exchange to \texttt{esp\_proposals} on both peers (\texttt{render.sh --pfs}).
+
+\begin{lstlisting}[caption={Rendered configuration C1 (X25519), initiator.},label={lst:c1}]
+# Configuration c1: ini, classical baseline
+connections {
+    c1 {
+        version = 2
+        local_addrs = 10.10.1.100
+        remote_addrs = 10.10.2.100
+        proposals = aes256gcm16-prfsha384-x25519
+        fragmentation = yes
+        # Rekeying is triggered explicitly by scenarios S2-S5.
+        rekey_time = 0
+        reauth_time = 0
+        local {
+            auth = pubkey
+            certs = pqc-lab.cert.pem
+            id = ini.pqc.lab
+        }
+        remote {
+            auth = pubkey
+            id = resp.pqc.lab
+        }
+        children {
+            c1-lan {
+                local_ts = 172.16.1.0/24
+                remote_ts = 172.16.2.0/24
+                esp_proposals = aes256gcm16
+                mode = tunnel
+                rekey_time = 0
+            }
+        }
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Rendered configuration H768 (X25519 + ML-KEM-768), initiator.},label={lst:h768}]
+# Configuration h768: ini, hybrid (main configuration)
+connections {
+    h768 {
+        version = 2
+        local_addrs = 10.10.1.100
+        remote_addrs = 10.10.2.100
+        proposals = aes256gcm16-prfsha384-x25519-ke1_mlkem768
+        fragmentation = yes
+        # Rekeying is triggered explicitly by scenarios S2-S5.
+        rekey_time = 0
+        reauth_time = 0
+        local {
+            auth = pubkey
+            certs = pqc-lab.cert.pem
+            id = ini.pqc.lab
+        }
+        remote {
+            auth = pubkey
+            id = resp.pqc.lab
+        }
+        children {
+            h768-lan {
+                local_ts = 172.16.1.0/24
+                remote_ts = 172.16.2.0/24
+                esp_proposals = aes256gcm16
+                mode = tunnel
+                rekey_time = 0
+            }
+        }
+    }
+}
+\end{lstlisting}
+
+The daemon settings that do not belong to a connection (the reduced log level during measurements, the build switch between the stock and the patched daemon, and the \texttt{save-keys} plugin that exports the session keys in the lab) live in the provisioning scripts of the repository and are described in Section~\ref{sec:impl-verification}; the full daemon configuration files are part of the repository, not of this appendix.
 
 \clearpage
 \appendix{Measurement scripts}
