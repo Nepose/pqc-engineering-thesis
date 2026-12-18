@@ -207,7 +207,7 @@ The bytes add up over the lifetime of a tunnel. As an illustration, a gateway th
 
 \subsection{Constrained platforms and IoT link profiles}
 \label{sec:results-network}
-\placeholder{Behaviour under a reduced MTU, on a fragment-dropping path, on the NB-IoT profiles and with a resource-limited initiator; conditions under which establishment fails.}
+\placeholder{Behaviour on the NB-IoT profiles and with a resource-limited initiator; conditions under which establishment fails there.}
 % Expected effect: "Constrained links". Report the measured RTT of each
 % profile next to the nominal one (netem on pqc-wan adds about 5 ms per
 % direction, see the L0 report).
@@ -252,6 +252,43 @@ The result confirms the expected effect ``Constrained links'' for loss: loss is 
     \caption{Initial establishment on the LTE-M profile with 0, 1 and 5\,\% loss per direction: share of the $N=300$ runs per configuration that had not yet established after a given time (logarithmic time axis). The steps at about 4, 8 and 11~s are the retransmission timer of strongSwan. C2 and H768p lie close to C1 and H768 and are left out. Same data as Table~\ref{tab:res-s1-ltem-loss}.}
     \label{fig:res-s1-ltem-loss}
 \end{figure}
+
+\subsubsection*{Path MTU and dropped IP fragments on the LTE-M profile}
+\label{sec:results-mtu}
+% Provenance: results/raw/s1/campaign-ltem-mtu{1400,1280,1200,1100}-*.tsv and
+% campaign-ltem-fragdrop{,-mtu1400,-mtu1280,-mtu1200,-mtu1100}-*.tsv, 15/16 Dec
+% (scripts 7d89a45); MTU 1500 without fragment drop is the 0 % loss campaign above.
+% Tidy data analysis/data/s1-ltem-mtu*-runs.csv and s1-ltem-fragdrop-mtu*-runs.csv.
+% All campaigns except fragdrop at 1500 ran from about 9:00 with the host in use;
+% medians and CPU stayed within 1 ms and 0.1 ms of the night campaigns.
+% fragment_size check: results/raw/s1/excluded/fragsize-test-20261216/ (5 runs each).
+We repeated scenario~S1 on the LTE-M profile with a path MTU of 1500, 1400, 1280, 1200 and 1100~bytes, each time once with IP fragments passed and once with all IP fragments dropped by the router. Each combination was one campaign of three interleaved batches of 10 runs per configuration. For 1500~bytes with fragments passed we reuse the campaign without loss from the previous subsection. Table~\ref{tab:res-s1-ltem-mtu} shows the results. Eight of the ten campaigns ran during the day while the host was also in use. Their medians stayed within 1~ms and the CPU time of the daemons within 0.1~ms of the campaigns run at night, so we do not expect this to affect the results.
+
+With IP fragments passed, the path MTU had no visible effect. All 2940 runs established, and the median set-up time of each configuration varied by less than 1~ms between 1500 and 1100~bytes. A smaller MTU only changed which messages were split into IP fragments. The \texttt{IKE\_SA\_INIT} request of P768 has 1412~bytes and was fragmented from 1400~bytes down, its response of 1349~bytes from 1280~bytes down. The messages of P1024 were fragmented at every MTU. The hybrids needed IP fragments only at 1200 and 1100~bytes. On this profile one more IP fragment costs a fraction of a millisecond, which is lost among the round trips of 0.1~s.
+
+With IP fragments dropped, every configuration either established in all 30 runs or in none. In the failed runs the initiator retransmitted the lost message until the measurement client gave up after 30~s. C1 and C2 established at every MTU, because none of their messages exceeds 1100~bytes. P1024 failed already at 1500~bytes and P768 from 1400~bytes down, in both cases because the \texttt{IKE\_SA\_INIT} message had to be fragmented at the IP layer and cannot be fragmented at the IKE layer. This confirms the expected effect ``Establishment: size limits'' and the corresponding part of ``Constrained links''.
+
+The hybrids established at 1500, 1400 and 1280~bytes, but failed at 1200 and 1100~bytes. This was not expected, since their ML-KEM data travels in \texttt{IKE\_INTERMEDIATE}, which is fragmented at the IKE layer. The captures show the cause. strongSwan sizes IKE fragments to 1280~bytes by default, independently of the path MTU, and sends them without the don't-fragment bit. On a path with a smaller MTU, each IKE fragment was therefore split again into IP fragments, which the router dropped. In a short functional check, the size of IKE fragments was set to 1100~bytes on both peers (option \texttt{fragment\_size}). H768 then established in 5 of 5 runs at both 1200 and 1100~bytes, with a median set-up time of 346~ms and no IP fragments. This check was not a full campaign, but it supports the explanation.
+
+The result therefore confirms the expected effect ``Constrained links'' for dropped fragments only in part. Fragmentation at the IKE layer protects the hybrids only when the configured fragment size fits the path. Pure ML-KEM-768 and ML-KEM-1024 cannot be protected by any setting, because their \texttt{IKE\_SA\_INIT} must pass in one piece. For an operator this means that a hybrid on a path with fragment-dropping middleboxes and an MTU below 1280~bytes needs an explicitly lowered IKE fragment size, and that pure configurations above ML-KEM-512 should not be used on such paths (Section~\ref{sec:reco-config}).
+
+\begin{table}[!ht] \centering
+    \footnotesize
+    % Provenance: see the comment at the start of this subsection.
+    \caption{Initial establishment (scenario S1) on the LTE-M profile with a reduced path MTU, without loss. Size: IP datagram length of the \texttt{IKE\_SA\_INIT} request and response. Set-up: range of the median set-up time over the five MTU values with IP fragments passed, $N=30$ runs per MTU ($N=300$ at 1500~bytes). The last five columns give the established runs out of 30 when all IP fragments were dropped, at the given path MTU in bytes, with the default IKE fragment size of strongSwan.}
+    \label{tab:res-s1-ltem-mtu}
+    \begin{tabular}{| l | r | r | r | r | r | r | r |} \hline
+        & & & \multicolumn{5}{c|}{Fragments dropped} \\
+        ID & Size [B] & Set-up [ms] & 1500 & 1400 & 1280 & 1200 & 1100 \\ \hline\hline
+        C1    & 260 / 293   & 221.1--221.2 & 30 & 30 & 30 & 30 & 30 \\ \hline
+        C2    & 292 / 325   & 221.7--221.8 & 30 & 30 & 30 & 30 & 30 \\ \hline
+        P768  & 1412 / 1349 & 240.4--240.8 & 30 & 0  & 0  & 0  & 0  \\ \hline
+        P1024 & 1816 / 1849 & 248.8--249.1 & 0  & 0  & 0  & 0  & 0  \\ \hline
+        H768  & 276 / 309   & 344.3--345.0 & 30 & 30 & 30 & 0  & 0  \\ \hline
+        H768p & 308 / 341   & 344.9--345.7 & 30 & 30 & 30 & 0  & 0  \\ \hline
+        H1024 & 276 / 309   & 353.3--353.9 & 30 & 30 & 30 & 0  & 0  \\ \hline
+    \end{tabular}
+\end{table}
 
 \subsection{Discussion}
 \label{sec:results-discussion}
