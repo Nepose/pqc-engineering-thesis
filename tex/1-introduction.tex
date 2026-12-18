@@ -4,12 +4,53 @@
 
 \subsection{Motivation}
 \label{sec:intro-motivation}
-\placeholder{Why VPN key exchange must move to post-quantum cryptography now (harvest now, decrypt later); the role of IPsec and IKEv2 in operator, enterprise and IoT networks; the telecom, IoT and financial-sector settings.}
+Most VPNs still establish their session keys with public-key cryptography that a large quantum
+computer can break. The key exchange of a VPN is exposed to the \emph{harvest now, decrypt later}
+attack: an adversary records the handshake today and decrypts the traffic once such a computer
+exists. Shor's algorithm solves the underlying problems of today's key exchange in polynomial
+time~\cite{shor1997}. NIST published ML-KEM (FIPS~203) in August~2024~\cite{fips203}, and its
+transition timeline deprecates quantum-vulnerable key establishment after 2030 and disallows it
+after 2035~\cite{nistir8547}. The EU coordinated roadmap asks for migrated high-risk use cases by
+the end of 2030 and a completed transition by 2035~\cite{euPqcRoadmap}. A recorded VPN handshake
+from before the migration stays decryptable for as long as the recorded data remains
+confidential, so operators of long-lived tunnels cannot wait for the last deadline.
+
+IKEv2 is the key-exchange protocol of IPsec, and IPsec carries traffic in exactly the settings
+that cannot wait: base stations towards security gateways (telecom backhaul, with up to 520 IKE
+SAs towards one gateway in a GSMA PQ.06 prototype~\cite{gsmaPq06}), IoT gateways on LTE-M and
+NB-IoT links, and bank branches towards the VPN concentrator of a head office. Each of these
+settings repeats the key exchange over the lifetime of a tunnel, not only at its start: child and
+IKE SAs are rekeyed, and peers reauthenticate. ML-KEM sends one to two orders of magnitude more
+key-exchange data than X25519, and a hybrid adds one more round trip to every procedure that
+performs a key exchange. What these bytes and round trips cost in a rekey, on a slow or lossy
+cellular link, has not been measured.
 
 \subsection{Goal and scope of the thesis}
 \label{sec:intro-goal}
-\placeholder{Goal: measure what pure and hybrid ML-KEM cost in IKEv2 compared with X25519, for the initial SA and for every rekeying procedure, on a LAN and on constrained links, and derive migration guidance. Scope: unmodified strongSwan in a virtual-machine test bed, key exchange only (Section~\ref{sec:analysis-scope}).}
+We measure what pure and hybrid ML-KEM cost in IKEv2 compared with the classical X25519, for the
+initial IKE SA and for every rekeying procedure, on an unimpaired LAN and on constrained links,
+and we derive migration guidance from the measurements. The cost covers messages and bytes on the
+wire, IP and IKE fragmentation, set-up time, and the CPU time and memory of the IKE daemon. The
+constrained links are LTE-M and NB-IoT profiles with their delay, rate, loss, MTU and
+fragment-dropping middleboxes. Three use cases give the measurements context: telecom backhaul,
+IoT gateways, and financial-sector site-to-site tunnels (Section~\ref{sec:analysis-scope}).
+
+We use an unmodified, released strongSwan in a test bed of virtual machines, and we vary only the
+key exchange: classical X25519 and P-256, pure ML-KEM-512/768/1024, and hybrids that pair a
+classical method with each parameter set. Post-quantum authentication, post-quantum preshared
+keys, protocol modifications, energy and real IoT hardware stay out of scope
+(Section~\ref{sec:analysis-scope}). This keeps every measured difference attributable to the
+key exchange alone.
 
 \subsection{Thesis structure}
 \label{sec:intro-structure}
-\placeholder{One sentence per chapter. Write last.}
+Chapter~\ref{sec:sota} introduces the quantum threat, ML-KEM, IPsec and IKEv2, and the IETF
+specifications that add post-quantum key exchange to IKEv2, and closes with the published
+measurements and the gap they leave. Chapter~\ref{sec:analysis} turns that gap into four research
+questions, fixes the scope, and derives the requirements for the test bed.
+Chapter~\ref{sec:impl} presents the design and implementation of the test bed that meets the
+requirements. Chapter~\ref{sec:method} describes how the campaigns are run and how the
+measurements are analysed. Chapter~\ref{sec:results} reports the results for the establishment,
+the rekeying procedures and the constrained links, and checks them against the expected effects.
+Chapter~\ref{sec:reco} derives configuration and migration guidance for operators from the
+results. Chapter~\ref{sec:conclusions} summarises the answers to the research questions.
