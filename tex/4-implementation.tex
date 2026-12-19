@@ -4,7 +4,25 @@
 
 \subsection{Test environment architecture}
 \label{sec:impl-env}
-\placeholder{Text around Figure~\ref{fig:lab-topology}; host and virtual machine specifications; OS and software versions.}
+The test bed consists of three virtual machines on a single laptop (Section~\ref{sec:analysis-vpn}).
+The host runs macOS on an Apple M3 Pro, and Lima with Apple Virtualization.framework provides the
+virtual machines. Each virtual machine runs Ubuntu 24.04 on arm64 with its own kernel and IPsec
+stack. Figure~\ref{fig:lab-topology} shows the roles. The initiator gateway \texttt{pqc-ini} and the
+responder gateway \texttt{pqc-resp} each run strongSwan and hold a network namespace with a host
+behind the tunnel. The router \texttt{pqc-wan} carries all traffic between the peers. It applies the
+network profiles of Section~\ref{sec:method-scenarios} with \texttt{tc netem} (delay, rate, loss), a
+bottleneck MTU and \texttt{nftables} rules that drop IP fragments, and it captures every packet with
+\texttt{tcpdump}. All network timings come from this one clock at one point on the path, and the
+impairment acts on a node whose own timing we do not measure, as the non-functional requirements of
+Table~\ref{tab:req-nonfunctional} require. The gateways get 2 vCPUs and 2~GiB of memory each, the
+router 1 vCPU and 1~GiB.
+
+The peers use the static addresses .100 on the networks 10.10.1.0/24 and 10.10.2.0/24, and the
+router holds .200 on both. The addresses sit clear of the dynamic leases of the virtualization host,
+so a lease renewal cannot renumber a peer. Behind each gateway, a host in the namespace
+\texttt{lan} carries site-to-site traffic between 172.16.1.0/24 and 172.16.2.0/24 through the tunnel.
+Both peers run identical binaries, built once and cloned, so the two sides of a handshake execute
+the same code.
 
 \begin{figure}[!ht]
     \centering
@@ -62,14 +80,60 @@
     \label{fig:lab-topology}
 \end{figure}
 
+Bringing the test bed up left three traces in its procedures, and each trace is now a standing
+check. A nightly unattended upgrade once restarted \texttt{systemd-networkd} inside a gateway and
+wiped its addresses and routes; a single run would then have failed in a way that looked like a
+measurement result. The provisioning now keeps networkd drop-ins and checks the network
+configuration before every batch. The router's clock once drifted 81 minutes behind after the host
+slept, because the virtual network does not answer NTP; a clock step before every measurement keeps
+all timings on one clock. Finally, a route through the router initially passed the traffic of the
+remote LAN in cleartext whenever the tunnel was down. A blackhole route now makes the gateway fail
+closed, and the strongSwan policy takes over the traffic only while a CHILD SA stands.
+
 \subsection{Classical baseline configuration}
 \label{sec:impl-baseline}
-\placeholder{IKEv2 configuration with classical key exchange only.}
+The classical baseline C1 uses X25519 for the initial key exchange. Its IKE SA proposal is
+AES-256-GCM with a 16-byte ICV and HMAC-SHA2-384 as the PRF. ESP uses AES-256-GCM in every
+configuration (Section~\ref{sec:analysis-algorithms}). The peers authenticate with ECDSA P-256 certificates issued
+by a lab certification authority. Listing~\ref{lst:c1} in Appendix~\ref{app:config} shows the
+rendered connection of the initiator; the responder differs only in addresses and identities. These
+certificates and signatures are small, so \texttt{IKE\_AUTH} fits into a single packet and any
+fragmentation later comes from the key exchange. Rekeying and reauthentication are disabled in the
+daemon; the measurement scripts trigger each procedure explicitly (Appendix~\ref{app:config}). The baseline C2 replaces X25519 with P-256 and otherwise stays identical. One
+control campaign renders the same connection with a pre-shared key instead of certificates, to
+separate the cost of the key exchange from that of certificate authentication.
 
 \subsection{Pure and hybrid post-quantum configurations}
 \label{sec:impl-hybrid}
-\placeholder{strongSwan build from the verified release; pure and hybrid ML-KEM proposals generated from the configuration matrix; additional key exchanges, IKE\_INTERMEDIATE and IKE fragmentation.}
+We built strongSwan 6.1.0 from the unmodified release source, with the SHA-256 hash of the tarball
+pinned and the release signature verified. The stock build is what every campaign runs on; the single
+patched build of Section~\ref{sec:results-initial-xof} serves only to explain an implementation
+cost. ML-KEM comes from strongSwan's own \texttt{ml} plugin and X25519 from OpenSSL; we added
+neither liboqs nor patches to the stock campaigns. The pure configurations P512, P768 and P1024
+place the ML-KEM transform (identifiers 35, 36 and 37 of the Internet-Draft, Section~\ref{sec:sota-mlkem})
+in \texttt{IKE\_SA\_INIT}. The hybrids H512, H768 and H1024 keep X25519 there and add ML-KEM as the
+first additional key exchange in \texttt{IKE\_INTERMEDIATE}, as RFC~9242 and RFC~9370 describe;
+H768p and H1024m do the same with P-256 and P-384 as the classical part. In the configuration this
+is one line of the \texttt{proposals} value, for example \texttt{x25519-ke1\_mlkem768} for H768
+(Listing~\ref{lst:h768}). IKE fragmentation is enabled in every connection
+(\texttt{fragmentation = yes}); strongSwan sizes the IKE fragments to 1280 bytes by default.
+Appendix~\ref{app:config} generates every swanctl configuration from one matrix, so the compared
+configurations cannot drift apart. The daemon also offers the post-quantum preshared key of
+RFC~8784 (the \texttt{ppk\_id} and \texttt{ppk\_required} options) and the \texttt{load-tester}
+plugin that opens many IKE SAs towards one responder; both stay outside the compared configurations.
 
 \subsection{Functional verification}
 \label{sec:impl-verification}
-\placeholder{Evidence that the hybrid exchange really takes place: packet captures, daemon logs, negotiated transforms.}
+Every run checks that the SA is established, that the negotiated proposal is the intended one and
+that the traffic is protected (Table~\ref{tab:req-functional}). The functional runs before the
+campaigns verified this end to end. A tunnel check showed ESP on the router and carried iperf3
+traffic between the hosts behind the gateways. With the \texttt{save-keys} plugin exporting the
+session keys, Wireshark decoded the encrypted exchanges: the \texttt{IKE\_INTERMEDIATE} messages of
+the hybrids appeared with the expected key-exchange sizes, and the fragmentation pattern matched the
+design. P512 established without any fragment, and H512 needed no IKE fragment either, because both
+\texttt{IKE\_INTERMEDIATE} messages stayed below 1280 bytes. H1024 split its exchange into IKE
+fragments. A rekey check passed 12 of 12 runs across the classical, pure and hybrid configurations.
+Runs with a reduced path MTU already showed PMTU discovery being resolved by the retransmission timer
+rather than by an ICMP message; Chapter~\ref{sec:results} reports the measured effect. The negotiated
+transforms were confirmed from the daemon logs and the decoded key material of every batch, so the
+configuration under test is the configuration that ran.
