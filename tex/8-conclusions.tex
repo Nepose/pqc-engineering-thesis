@@ -4,16 +4,92 @@
 
 \subsection{Summary of completed work}
 \label{sec:conclusions-summary}
-\placeholder{What was done.}
+We built a test bed of three virtual machines and measured pure and hybrid ML-KEM key exchange in
+IKEv2 with the released strongSwan 6.1.0. Ten configurations differ only in the key exchange
+(Table~\ref{tab:configs}). We measured the initial establishment and the four rekeying procedures on
+an unimpaired LAN, on LTE-M and NB-IoT link profiles, and under reduced path MTU with and without
+dropped IP fragments (Sections~\ref{sec:method-scenarios} and~\ref{sec:results}).
+
+On the LAN, the initial establishment of H768 took a median of 4.10~ms of wire time against 2.03~ms
+for C1, with 4708 against 2113 bytes (Table~\ref{tab:res-s1-lan}). The bytes follow the
+key-exchange data of Table~\ref{tab:configs}: pure configurations enlarge \texttt{IKE\_SA\_INIT},
+hybrids add one \texttt{IKE\_INTERMEDIATE} exchange, and \texttt{IKE\_AUTH} stays identical. P1024
+had to be fragmented at the IP layer, while the hybrids fragmented at the IKE layer, so no hybrid
+message exceeded the MTU. The CPU time per handshake doubled for the largest hybrid, and we traced
+this to the ML-KEM implementation rather than the algorithm: a patch of a few lines in the matrix
+expansion removed it, and with the patched build P768 established in the same time as C1
+(Section~\ref{sec:results-initial-xof}). Memory stayed flat, and the throughput and latency of the
+protected traffic did not change.
+
+Every rekeying procedure with a key exchange behaved like a small establishment. A hybrid Child SA
+rekey added one \texttt{IKE\_FOLLOWUP\_KE} round trip: 2.76~ms for H768 against 1.45~ms for P768 on
+the LAN, while reauthentication cost as much as the initial establishment
+(Table~\ref{tab:res-rekey-lan}). The Child SA rekey without a key exchange served as the control and
+carried the same 430 bytes in every configuration. Across 4200 rekeys no probe packet was lost and
+the median gap between received packets was 11~ms, so rekeying with ML-KEM did not interrupt the
+protected traffic on an unimpaired path.
+
+On constrained links the price is set by round trips and retransmission timers, not by computation.
+On the LTE-M profile one lost packet delayed a tunnel by 4~s although a round trip takes 0.1~s, and
+a hybrid handshake waited for a retransmission in about one run in three at 5\,\% loss against one in
+six for C1 (Section~\ref{sec:results-loss}). Where middleboxes drop IP fragments, pure ML-KEM-768
+and ML-KEM-1024 failed at every MTU we measured. Their \texttt{IKE\_SA\_INIT} cannot be fragmented
+at the IKE layer. The hybrids survived only with an IKE fragment size below the path MTU
+(Section~\ref{sec:results-mtu}). On the NB-IoT profile with a round trip of 2.7~s, the same rekey took
+6.47~s of wire time for H768p against 2.87~s for C2 (Section~\ref{sec:reco-config}).
+\placeholder{Results for the resource-limited initiator and the responder-load campaign.}
+
+The measurements answer the guidance question with the configuration recommendations of
+Chapter~\ref{sec:reco}: H768 as the default for site-to-site tunnels, pure configurations above
+ML-KEM-512 avoided on paths that drop fragments, the IKE fragment size set below the path MTU, and
+the rekey cadence chosen per link, because an hourly rekey with a key exchange moves about 27~MB a
+year for H768 against 4.6~MB for C1. A post-quantum preshared key on top of a hybrid is proposed as
+a second foundation for long-lived links between few peers.
 
 \subsection{Critical analysis and limitations}
 \label{sec:conclusions-limitations}
-\placeholder{What could be done better; limits of the test bed and results.}
+All measurements come from one implementation, strongSwan 6.1.0, and one test bed of virtual
+machines on a single laptop. Absolute timings and CPU figures are those of this host: macOS does not
+pin virtual CPUs to performance or efficiency cores, and the virtual machines run arm64 Linux
+without the performance class of an IoT gateway. The comparison between configurations matters more
+than the absolute values. The network profiles are emulated: the LTE-M profile uses nominal values,
+and the NB-IoT round-trip times come from a published measurement campaign. The resource-limited
+initiator is emulated with control-group limits, which throttle the daemon in bursts. Peers share
+one CPU, which adds scheduling noise to the timings, and energy cannot be measured in virtual
+machines.
+
+Several points remain open. The share of P-384 in the cost of H1024m is not separated from the cost
+of ML-KEM-1024. The control rekey without a key exchange shows a wire-time offset of up to 0.15~ms
+between configurations that we have not explained. Some rows of the related-work comparison rest on
+abstracts because the full texts are closed access. The responder-load campaign stopped before the
+cookie mode was reached. The daemon saturated at about 1230 new IKE SAs per second. At 4000 requests
+per second it returned 0 responses out of 60000 attempts, with the daemon's memory at 412~MB.
+\placeholder{Final responder-load results after the campaign is repeated.}
 
 \subsection{Significance of the work}
 \label{sec:conclusions-significance}
-\placeholder{Practical value for VPN operators planning the PQC migration, in particular IoT deployments and financial institutions (Section~\ref{sec:reco}).}
+The work gives operators of IPsec VPNs numbers instead of rules of thumb for the PQC migration. On
+an unimpaired path the default hybrid costs about twice the wire time of X25519, less than 2~ms in
+our test bed, and its rekeys do not disturb the traffic. On constrained links the dominant cost is
+the extra round trip and the retransmission timer, so the time limits of the systems that wait for a
+tunnel matter more than the choice between similarly sized configurations. The placement of ML-KEM
+decides whether a tunnel survives middleboxes that drop fragments. For IoT gateways on cellular
+links, the measurements quantify what an extra round trip costs at round-trip times of seconds. For
+financial-sector tunnels, the regulatory context (Section~\ref{sec:reco-context}) already requires
+cryptographic controls to follow developments in cryptanalysis, and our results give the
+configuration choices that such a policy needs. The implementation cost we isolated shows that the
+choice of daemon matters as much as the choice of algorithm for the migration inventory.
 
 \subsection{Future work}
 \label{sec:conclusions-future}
-\placeholder{E.g.\ post-quantum authentication, PPK (RFC~8784, RFC~9867), other implementations.}
+Post-quantum authentication is the next layer: IKEv2 still authenticates with classical signatures,
+and the proposals to carry ML-DSA remain Internet-Drafts (Section~\ref{sec:sota-pqauth}). Release
+6.1.0 implements the post-quantum preshared key of RFC~8784 but not its later mixing into
+\texttt{IKE\_INTERMEDIATE} (RFC~9867); both need measurements once implementations exist. Other
+daemons are worth comparing: Libreswan currently offers ML-KEM-768 only, and OpenBSD's iked offers a
+hybrid group outside the IKEv2 standards. On our side, the responder-load campaign should be
+repeated to complete the cookie-threshold recommendation, and the resource-limited initiator campaign
+is still to be run. A finer measurement of the classical curves would separate the P-384 share of
+H1024m, and real IoT hardware with energy measurement would complement the emulated profiles.
+Protocol modifications such as selective retransmission of fragments stay out of scope here, but our
+fragmentation results quantify the problem they address.
