@@ -108,16 +108,28 @@ resp_cpus="$(vm pqc-resp nproc)"
 
 resp_mode() {  # resp_mode raw|cookies
     local conf; [ "$1" = raw ] && conf="$raw" || conf="$cookies"
-    vm pqc-resp "cat > /etc/strongswan.d/zzz-pqc-m2.conf && systemctl restart strongswan && for i in \$(seq 50); do swanctl --stats >/dev/null 2>&1 && break; sleep 0.2; done && $LAB_VM_DIR/swanctl/use.sh resp $id >/dev/null" <<<"$conf"
+    # A wedged charon can leave swanctl clients behind; kill them before the restart.
+    vm pqc-resp "pkill -x swanctl 2>/dev/null || true; cat > /etc/strongswan.d/zzz-pqc-m2.conf && systemctl restart strongswan && for i in \$(seq 50); do swanctl --stats >/dev/null 2>&1 && break; sleep 0.2; done && $LAB_VM_DIR/swanctl/use.sh resp $id >/dev/null" <<<"$conf"
 }
-half_open() { vm pqc-resp "timeout 120 swanctl --stats | sed -n 's/.*IKE_SAs: *\([0-9]*\) total, *\([0-9]*\) half-open.*/\1 \2/p'"; }
+resp_stats() {  # charon CPU/memory as one JSON line; empty on a wedged charon
+    vm pqc-resp "timeout 20 env STRONGSWAN_VERSION=$STRONGSWAN_VERSION python3 $LAB_VM_DIR/measure/peer.py stats"
+}
+half_open() { vm pqc-resp "timeout 10 swanctl --stats | sed -n 's/.*IKE_SAs: *\([0-9]*\) total, *\([0-9]*\) half-open.*/\1 \2/p'"; }
 # After a step, wait until the responder has no IKE SA left (half-open ones time out after 5 s),
-# so a backlog of a saturated step never spills into the next one. At most 5 min.
-drain_wait() {
+# so a backlog of a saturated step never spills into the next one. A charon that stops answering
+# --stats is wedged (it spins CPU and drops all responses); restart it instead of waiting it out.
+drain_wait() {  # drain_wait <mode>
     local i n
     sleep "$drain"
-    for i in $(seq 60); do
-        n="$(half_open)"; [ "${n%% *}" = 0 ] && return 0
+    for i in $(seq 12); do
+        n="$(half_open)"
+        if [ -z "$n" ]; then
+            warn "$id: --stats not answering after a flood step (wedged charon); restarting the responder"
+            echo "$(date -u +%FT%TZ) round-step $id mode=$1 wedge-restart" >> "$out/restarts.log"
+            resp_mode "$1"
+            return 0
+        fi
+        [ "${n%% *}" = 0 ] && return 0
         sleep 5
     done
     warn "$id: the responder still holds IKE SAs ($n) after the drain"
@@ -126,11 +138,17 @@ drain_wait() {
 step() {  # step <round> <build> <mode> <rate>
     local r0 r1 f ho t0 t1
     t0="$(perl -MTime::HiRes=time -e 'printf "%.3f", time')"
-    r0="$(peer pqc-resp stats)"
+    r0="$(resp_stats)"
     f="$(flood run /tmp/m2-init.bin "$RESP_IP" "$4" "$secs")"
-    r1="$(peer pqc-resp stats)"
+    r1="$(resp_stats)"
     t1="$(perl -MTime::HiRes=time -e 'printf "%.3f", time')"
     ho="$(half_open)"
+    if [ -z "$r0" ] || [ -z "$r1" ]; then
+        # A wedged charon answers no VICI stats; record the step without CPU/RSS.
+        warn "$id: charon stats unavailable during the step; recorded without CPU/RSS"
+        printf '{"round": %s, "build": "%s", "config": "%s", "mode": "%s", "flood": %s, "resp_before": null, "resp_after": null, "resp_sas_total_halfopen": "%s", "resp_cpus": %s, "stats_wall_s": %s, "note": "charon stats unavailable (wedged)"}\n' \
+            "$1" "$2" "$id" "$3" "$f" "$ho" "$resp_cpus" "$(awk -v a="$t0" -v b="$t1" 'BEGIN { printf "%.3f", b - a }')" >> "$out/steps.jsonl"
+    else
     printf '{"round": %s, "build": "%s", "config": "%s", "mode": "%s", "flood": %s, "resp_before": %s, "resp_after": %s, "resp_sas_total_halfopen": "%s", "resp_cpus": %s, "stats_wall_s": %s}\n' \
         "$1" "$2" "$id" "$3" "$f" "$r0" "$r1" "$ho" "$resp_cpus" "$(awk -v a="$t0" -v b="$t1" 'BEGIN { printf "%.3f", b - a }')" >> "$out/steps.jsonl"
     python3 - "$f" "$r0" "$r1" "$(awk -v a="$t0" -v b="$t1" 'BEGIN { print b - a }')" "$resp_cpus" <<'PY'
@@ -140,7 +158,8 @@ cpu = (b["cpu_usec"] - a["cpu_usec"]) / 1e6
 print(f"    {f['target_rate']:>6.0f}/s sent {f['sent_rate']:>7.1f}/s  responses {f['response_rate']:>7.1f}/s"
       f"  cookies {f['cookie']:>6}  resp CPU {100 * cpu / secs / cpus:5.1f} %  RSS {b['rss_kb']} KiB")
 PY
-    drain_wait
+    fi
+    drain_wait "$3"
 }
 
 info "M2: $rounds rounds x 2 builds x ${#ids[@]} configurations, rates ${rate_list[*]}, ${secs}s per step -> ${out#"$REPO"/}"
