@@ -166,6 +166,19 @@ So the expected effect holds for ML-KEM itself: on an unimpaired path its comput
     \end{tabular}
 \end{table}
 
+\subsubsection*{Responder load}
+\label{sec:results-responder-load}
+
+% Provenance: results/raw/m2/m2-20261219T083617Z/steps.jsonl and restarts.log;
+% campaign script at commit 6cb9459; medians over three rounds.
+We measured responder load on the LAN with six configurations, two builds and three rounds. Each raw step sent requests for 15~s at rates from 250 to 4000~requests per second; the cookie step used 4000~requests per second. The campaign completed 252 steps.
+
+With cookie protection enabled, the responder answered a flood of 4000~requests per second from one address with cookie requests instead of key-exchange responses. In the median run, 59994 of the 60000 requests received a cookie and the wire carried 0.4~responses per second. The per-address threshold \texttt{charon.cookie\_threshold\_ip} limited the daemon to three half-open IKE SAs. It used about 2~seconds of CPU per 15~seconds of flood and stayed at about 10~MiB of resident memory, in every configuration and both builds. The cookie exchange occurs before ML-KEM computation.
+
+Without cookie protection, the per-request cost of the stock build was visible at low rates. At 1000~requests per second, P768 used 26.6~seconds of responder CPU per 15~seconds of flood with the stock build against 14.0~seconds with the patched build. The difference of 12.6~seconds over 15000~requests is 0.84~milliseconds per request, the \emph{Encaps} cost of Section~\ref{sec:results-initial-xof}. Pure ML-KEM-1024 saturated the stock build already at 1000~requests per second (898~responses per second and 32.3~seconds of CPU), while the patched build answered all 1000 at 15.3~seconds of CPU. The classical configurations C1 and C2 and the hybrids H768 and H768p used the same CPU in both builds, because their \texttt{IKE\_SA\_INIT} carries no ML-KEM.
+
+Under sustained flood, C1, C2, H768 and H768p saturated at about 1.3 to 1.4~thousand requests per second in both builds. Pure ML-KEM-1024 saturated the stock build at 909~requests per second against 1279 with the patched build. Resident memory reached 300--513~MiB at saturation. After raw steps at 2000~requests per second and above, the daemon stopped answering the stats interface in every configuration and build and had to be restarted; 108 such restarts were recorded. With cookie protection the daemon stayed responsive throughout, because the half-open SAs never exceeded the threshold.
+
 \subsection{Rekeying and reauthentication}
 \label{sec:results-rekey}
 
