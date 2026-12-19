@@ -314,9 +314,9 @@
         \ifnum \pdf@strcmp{\@lang}{pl} = 0
             w~specjalności \@specjalnosc \\
         \fi
-        \ifnum \pdf@strcmp{\@lang}{en} = 0
-            and~specialisation \@specjalnosc \\
-        \fi
+        %\ifnum \pdf@strcmp{\@lang}{en} = 0
+        %    and~specialisation \@specjalnosc \\
+        %\fi
         \vspace{4em}
         \large \@title \\
         \vspace{4em}
