@@ -32,15 +32,17 @@ initial IKE SA and for every rekeying procedure, on an unimpaired LAN and on con
 and we derive migration guidance from the measurements. The cost covers messages and bytes on the
 wire, IP and IKE fragmentation, set-up time, and the CPU time and memory of the IKE daemon. The
 constrained links are LTE-M and NB-IoT profiles with their delay, rate, loss, MTU and
-fragment-dropping middleboxes. Three use cases give the measurements context: telecom backhaul,
-IoT gateways, and financial-sector site-to-site tunnels (Section~\ref{sec:analysis-scope}).
+fragment-dropping middleboxes. The Internet of Things is the main use case, with smart meters that
+report to the head-end of a grid operator over NB-IoT as the example. Telecom backhaul and
+financial-sector site-to-site tunnels give further context (Section~\ref{sec:analysis-scope}).
 
 We use an unmodified, released strongSwan in a test bed of virtual machines, and we vary only the
 key exchange: classical X25519 and P-256, pure ML-KEM-512/768/1024, and hybrids that pair a
-classical method with each parameter set. Post-quantum authentication, post-quantum preshared
-keys, protocol modifications, energy and real IoT hardware stay out of scope
-(Section~\ref{sec:analysis-scope}). This keeps every measured difference attributable to the
-key exchange alone.
+classical method with each parameter set. This keeps every measured difference attributable to the
+key exchange alone. We then check the emulated IoT links on real hardware: a meter gateway built on
+a Raspberry Pi with a cellular modem opens the tunnel over a public NB-IoT network to a head-end on
+a cloud server. Post-quantum authentication, post-quantum preshared keys, protocol modifications
+and energy measurement stay out of scope (Section~\ref{sec:analysis-scope}).
 
 \subsection{Thesis structure}
 \label{sec:intro-structure}

@@ -32,20 +32,20 @@ The questions on establishment and rekeying form the generic core of our work. T
 \subsection{Scope}
 \label{sec:analysis-scope}
 
-The core of our work is generic: the cost of ML-KEM in the key exchange of IKEv2. Three use cases give it context and shape the test conditions. They are described from public sources only.
+The core of our work is generic: the cost of ML-KEM in the key exchange of IKEv2. Three use cases give it context and shape the test conditions. The Internet of Things is the main one: it sets the link profiles, and it is the only use case we also test on real hardware. All three are described from public sources only.
 \begin{itemize}
+    \item \textbf{IoT: smart metering.} A smart meter or its gateway reports readings to the head-end of the distribution system operator over a cellular IoT link. NIST names IPsec, alongside TLS, for this path~\cite[Section~7.2.4]{nistir7628r1v3}. A meter stays in the field for about 15~years~\cite{ec2014benchmark}, so readings recorded today are exposed to a harvest-now, decrypt-later adversary for most of the meter's life. The links are LTE-M and NB-IoT, with round trips of seconds, rates of tens of kbit/s, loss and sometimes a small MTU, and the devices have limited CPU and memory (Section~\ref{sec:sota-iot}). NB-IoT is designed for about 200~bytes of uplink data per day~\cite[Section~7.11]{tr38913}, while one IKE SA establishment with ML-KEM already takes several kilobytes. We therefore emulate such links in the lab. We also build a real meter gateway: a Raspberry Pi with a cellular modem, which opens the tunnel over a public NB-IoT network to a head-end on a cloud server. The gateway checks the emulated profiles against a real link and is our resource-limited initiator. In a real deployment, meter traffic usually reaches the head-end through a private access point name of the mobile operator. Our gateway uses the public Internet after the operator's core network instead, but the radio link we study is the same in both cases.
     \item \textbf{Telecom.} Base stations protect their backhaul with IPsec towards a security gateway that terminates many IKE SAs. GSMA PQ.06 reports a hybrid prototype of this setting with up to 520 IKE SAs~\cite{gsmaPq06}. We therefore also measure many SAs towards one responder.
-    \item \textbf{IoT.} Gateways connect over cellular links such as LTE-M and NB-IoT, with long round-trip times, low rates and loss, and they have limited CPU and memory (Section~\ref{sec:sota-iot}). We therefore emulate such links and a resource-limited initiator.
     \item \textbf{Financial sector.} Branches connect to the VPN concentrator of a head office over site-to-site tunnels, under regulation that requires cryptographic controls to be updated as cryptanalysis develops (Section~\ref{sec:reco-context}). We therefore carry traffic between networks behind the gateways and examine rekeying policy and firewalls that drop IP fragments.
 \end{itemize}
 
-We cover KEM-based key exchange, pure and hybrid ML-KEM, for the initial IKE SA and for every procedure of Table~\ref{tab:rtt}. We use an unmodified, released implementation in a test bed of virtual machines with emulated network conditions. The following are out of scope:
+We cover KEM-based key exchange, pure and hybrid ML-KEM, for the initial IKE SA and for every procedure of Table~\ref{tab:rtt}. We use an unmodified, released implementation in a test bed of virtual machines with emulated network conditions, and the same release on the meter gateway and its head-end. The following are out of scope:
 \begin{itemize}
     \item \textbf{Post-quantum authentication} (Section~\ref{sec:sota-pqauth}). Authentication stays classical and identical in every configuration, so that only the key exchange varies.
     \item \textbf{Post-quantum preshared keys} (Section~\ref{sec:sota-ppk}). They need no new algorithm and add almost no bytes, so there is little to measure. Chapter~\ref{sec:reco} discusses them as a migration option.
     \item \textbf{Changes to the protocol or the implementation}, such as selective retransmission of fragments or composite keys over TCP (Section~\ref{sec:sota-impl}). We measure what an operator can deploy today. The one patched build in Section~\ref{sec:results-initial-xof} serves only to explain a cost of the stock build.
-    \item \textbf{Energy consumption and real IoT hardware.} Energy cannot be measured meaningfully in virtual machines, and the resource-limited initiator is an emulation (Section~\ref{sec:analysis-vpn}).
-    \item \textbf{Production infrastructure.} All experiments run in an isolated lab.
+    \item \textbf{Energy consumption.} Energy cannot be measured meaningfully in virtual machines. On the meter gateway we measure the bytes and the airtime that drive the energy cost, not the energy itself.
+    \item \textbf{Production infrastructure.} The lab is isolated. The meter gateway uses a public cellular network and a rented cloud server, but carries only our own traffic, with our own certificates, and touches no system of an operator or utility.
 \end{itemize}
 
 %---------------------------------------------------------------------------
@@ -70,7 +70,7 @@ The research questions translate into requirements for the test bed. Functional 
            & establishment (control); financial use case \\ \hline
         \textbf{Network conditions.} Impose network conditions between the peers, separately in each direction: delay, rate limit, loss, a bottleneck MTU, and dropping of all IP fragments.
            & constraints \\ \hline
-        \textbf{Resource limits.} Limit the CPU and memory available to the IKE daemon of the initiator.
+        \textbf{Real IoT link.} Run the initiator on IoT-class hardware with a cellular modem, over a public cellular IoT network, towards a responder with a public address.
            & constraints; IoT use case \\ \hline
         \textbf{Scale.} Establish many IKE SAs towards one responder.
            & establishment; telecom and financial use cases \\ \hline
@@ -97,7 +97,7 @@ The research questions translate into requirements for the test bed. Functional 
            & establishment, rekeying, constraints \\ \hline
         \textbf{Inspectability.} In the lab, the encrypted exchanges (\texttt{IKE\_INTERMEDIATE}, \texttt{IKE\_AUTH}, ESP) can be decrypted to verify what was actually exchanged.
            & run checks \\ \hline
-        \textbf{Feasibility and confidentiality.} The test bed runs on a single laptop at no cost, uses public information only and never touches production systems.
+        \textbf{Feasibility and confidentiality.} The lab runs on a single laptop at no cost, and the meter gateway needs only a small hardware and server budget. Both use public information only and never touch production systems.
            & scope \\ \hline
     \end{tabular}
 \end{table}
@@ -123,7 +123,10 @@ Section~\ref{sec:sota-impl} identified two open-source daemons that implement th
 \paragraph{Test platform.}
 The test bed consists of virtual machines on a single laptop, as agreed with the supervisor. Each gateway runs in its own virtual machine with its own kernel and IPsec stack, as it would on a real device. Its CPU and memory can be limited and measured separately. A third virtual machine routes all traffic between the gateways. It applies the network conditions and captures every packet with a single clock, so neither the impairment nor the capture loads a measured host. The whole set-up is created by scripts, so it can be rebuilt from scratch, and it needs no hardware beyond the laptop.
 
-The choice has consequences that limit how the results can be interpreted. The laptop is an Apple M3 Pro with performance and efficiency cores, and macOS does not allow virtual CPUs to be pinned to either kind. Absolute timings and CPU figures are therefore those of this host, not of a gateway appliance, and the comparison between configurations matters more than the absolute values. The virtual machines run arm64 Linux, the same instruction set as many IoT gateways, but not their performance class. The resource-limited initiator is emulated with control-group limits, which throttle the daemon in bursts rather than slowing every instruction. Energy cannot be measured. Chapter~\ref{sec:method} describes how these effects are controlled, and Chapter~\ref{sec:results} discusses them as threats to validity.
+The choice has consequences that limit how the results can be interpreted. The laptop is an Apple M3 Pro with performance and efficiency cores, and macOS does not allow virtual CPUs to be pinned to either kind. Absolute timings and CPU figures are therefore those of this host, not of a gateway appliance, and the comparison between configurations matters more than the absolute values. The virtual machines run arm64 Linux, the same instruction set as many IoT gateways, but not their performance class. Energy cannot be measured. Chapter~\ref{sec:method} describes how these effects are controlled, and Chapter~\ref{sec:results} discusses them as threats to validity.
+
+\paragraph{Meter gateway.}
+The real IoT part complements the lab rather than replacing it. The meter is a Raspberry Pi with a cellular modem that the operating system sees as a network interface, because strongSwan needs a real IP interface and cannot use a modem that offers only AT-command sockets. It runs the same strongSwan release as the lab and sends meter readings through the tunnel. The head-end is a small cloud server with a public IPv4 address that runs the responder. The mobile operator places the meter behind NAT, so the meter always initiates the tunnel. We have no access to the operator's network, so we capture packets at both ends instead of at one router. The gateway gives the real round-trip time, rate, MTU and fragment handling of a public NB-IoT network, and a resource-limited initiator that is real hardware rather than an emulation.
 
 %---------------------------------------------------------------------------
 \subsection{Selection of algorithms and parameter sets}
