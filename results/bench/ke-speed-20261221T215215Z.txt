@@ -1,0 +1,29 @@
+# dh_speed (strongSwan 6.1.0 scripts/, same libstrongswan as charon, stock build), plugins: random nonce openssl ml drbg kdf; 2000 rounds x 5; ops/s of thread CPU time
+# host: lima-pqc-ini kernel 6.8.0-142-generic; libc6 2.39-0ubuntu8.9; libssl3t64 3.0.13-0ubuntu3.18; OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
+# A = initiator get_public_key (KeyGen for ML-KEM); S = A^b = responder (Encaps); S = B^a = initiator shared secret (Decaps)
+# purpose: separate the P-384 share of H1024m (ecp384 vs ecp256 vs curve25519)
+CURVE_25519:	A = g^a/s:  34157.5 | S = A^b/s:  32243.4 | S = B^a/s:  32184.2
+ECP_256:	A = g^a/s:  34589.3 | S = A^b/s:  13563.7 | S = B^a/s:  14555.6
+ECP_384:	A = g^a/s:   2167.1 | S = A^b/s:   1334.1 | S = B^a/s:   1344.4
+ML_KEM_768:	A = g^a/s:   1372.3 | S = A^b/s:   1332.5 | S = B^a/s:  32361.5
+ML_KEM_1024:	A = g^a/s:    766.9 | S = A^b/s:    754.7 | S = B^a/s:  23063.1
+CURVE_25519:	A = g^a/s:  33880.0 | S = A^b/s:  31339.4 | S = B^a/s:  32491.1
+ECP_256:	A = g^a/s:  36327.3 | S = A^b/s:  14060.7 | S = B^a/s:  14914.6
+ECP_384:	A = g^a/s:   2134.3 | S = A^b/s:   1305.4 | S = B^a/s:   1334.3
+ML_KEM_768:	A = g^a/s:   1323.8 | S = A^b/s:   1348.5 | S = B^a/s:  20987.7
+ML_KEM_1024:	A = g^a/s:    723.7 | S = A^b/s:    746.6 | S = B^a/s:  23583.4
+CURVE_25519:	A = g^a/s:  35193.5 | S = A^b/s:  31543.9 | S = B^a/s:  31473.7
+ECP_256:	A = g^a/s:  27505.6 | S = A^b/s:   6035.1 | S = B^a/s:  13746.2
+ECP_384:	A = g^a/s:   2177.9 | S = A^b/s:   1358.3 | S = B^a/s:   1376.9
+ML_KEM_768:	A = g^a/s:   1353.7 | S = A^b/s:   1352.5 | S = B^a/s:  32750.5
+ML_KEM_1024:	A = g^a/s:    722.4 | S = A^b/s:    756.6 | S = B^a/s:  23322.8
+CURVE_25519:	A = g^a/s:  35737.7 | S = A^b/s:  33053.3 | S = B^a/s:  33553.6
+ECP_256:	A = g^a/s:  38134.5 | S = A^b/s:  14499.0 | S = B^a/s:  15207.1
+ECP_384:	A = g^a/s:   2181.1 | S = A^b/s:   1379.3 | S = B^a/s:   1362.6
+ML_KEM_768:	A = g^a/s:   1285.5 | S = A^b/s:   1310.3 | S = B^a/s:  33154.5
+ML_KEM_1024:	A = g^a/s:    757.3 | S = A^b/s:    739.5 | S = B^a/s:  23810.8
+CURVE_25519:	A = g^a/s:  35830.4 | S = A^b/s:  33142.3 | S = B^a/s:  33003.2
+ECP_256:	A = g^a/s:  37218.0 | S = A^b/s:  13493.1 | S = B^a/s:  14988.5
+ECP_384:	A = g^a/s:   2166.9 | S = A^b/s:   1382.8 | S = B^a/s:   1365.1
+ML_KEM_768:	A = g^a/s:   1310.7 | S = A^b/s:   1351.0 | S = B^a/s:  33056.0
+ML_KEM_1024:	A = g^a/s:    769.6 | S = A^b/s:    688.7 | S = B^a/s:  24568.0
