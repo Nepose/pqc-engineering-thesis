@@ -113,7 +113,9 @@
 \acronymlist
 \acronym{AES}{Advanced Encryption Standard}
 \acronym{ANSSI}{Agence nationale de la sécurité des systèmes d'information (French National Cybersecurity Agency)}
+\acronym{ARP}{Address Resolution Protocol}
 \acronym{BSI}{Bundesamt für Sicherheit in der Informationstechnik (German Federal Office for Information Security)}
+\acronym{CNSA}{Commercial National Security Algorithm Suite}
 \acronym{CPU}{Central Processing Unit}
 \acronym{CRQC}{Cryptographically Relevant Quantum Computer}
 \acronym{DORA}{Digital Operational Resilience Act}
@@ -126,6 +128,7 @@
 \acronym{GSMA}{GSM Association}
 \acronym{HMAC}{Keyed-Hash Message Authentication Code}
 \acronym{HNDL}{Harvest Now, Decrypt Later}
+\acronym{ICMP}{Internet Control Message Protocol}
 \acronym{ICT}{Information and Communication Technology}
 \acronym{ICV}{Integrity Check Value}
 \acronym{IETF}{Internet Engineering Task Force}
@@ -146,6 +149,7 @@
 \acronym{NB-IoT}{Narrowband Internet of Things}
 \acronym{NIS2}{Network and Information Security Directive, Directive (EU) 2022/2555}
 \acronym{NIST}{National Institute of Standards and Technology}
+\acronym{NTP}{Network Time Protocol}
 \acronym{PFS}{Perfect Forward Secrecy}
 \acronym{PMTU}{Path Maximum Transmission Unit}
 \acronym{PPK}{Post-quantum Preshared Key}
@@ -189,9 +193,9 @@
 \clearpage
 \appendix{Test environment configuration}
 \label{app:config}
-Every swanctl configuration of the test bed is generated from one matrix, so the compared configurations cannot drift apart. The matrix (Listing~\ref{lst:matrix}) names each configuration and its key exchange; \texttt{render.sh} turns a matrix row into the swanctl connection of the initiator or the responder. The IKE proposal is \texttt{aes256gcm16-prfsha384} plus the key exchange of the row, and the ESP proposal is \texttt{aes256gcm16}, in every configuration: only the key exchange varies (Section~\ref{sec:analysis-algorithms}). Rekeying and reauthentication are disabled (\texttt{rekey\_time = 0}, \texttt{reauth\_time = 0}), because the measurement scripts trigger each procedure explicitly (Section~\ref{sec:method-scenarios}). The pre-shared-key control of Section~\ref{sec:results-initial-nist} is a rendering option; the shared secret is derived at run time from the lab certification authority and is never stored in the repository.
+Every connection of the test bed is generated from one matrix, so the compared configurations cannot drift apart. The connections use the configuration format of swanctl, the strongSwan tool that loads connection definitions into the daemon. The matrix (Listing~\ref{lst:matrix}) names each configuration and its key exchange. The rendering script fills the template of Listing~\ref{lst:template} with one row of the matrix and produces the swanctl connection of the initiator or the responder. In every configuration the IKE proposal is \texttt{aes256gcm16-prfsha384} followed by the key exchange of the row, and the ESP proposal is \texttt{aes256gcm16}, so only the key exchange varies (Section~\ref{sec:analysis-algorithms}). Rekeying and reauthentication are disabled (\texttt{rekey\_time = 0}, \texttt{reauth\_time = 0}), because the measurement scripts trigger each procedure explicitly (Section~\ref{sec:method-scenarios}). The pre-shared-key control of Section~\ref{sec:results-initial-nist} is a rendering option. Its shared secret is derived at run time from the key of the lab certification authority and is never stored in the repository.
 
-Listing~\ref{lst:matrix} shows the matrix as it lies in the repository. Configuration \texttt{c3} (P-384 as a classical baseline) is defined there but not part of the compared configurations of Table~\ref{tab:configs}; no campaign uses it.
+Listing~\ref{lst:matrix} shows the matrix as it is stored in the repository. Configuration \texttt{c3}, with P-384 as a classical baseline, is defined there but is not one of the compared configurations of Table~\ref{tab:configs}. No campaign uses it.
 
 \begin{lstlisting}[caption={The configuration matrix of the test bed.},label={lst:matrix}]
 # Configuration matrix (thesis Section 3.5), tab-separated. Only the key exchange varies.
@@ -243,7 +247,7 @@ connections {
 }
 \end{lstlisting}
 
-Listing~\ref{lst:c1} and Listing~\ref{lst:h768} show the rendered connections of the initiator for the classical baseline and the main hybrid configuration. The two differ only in the \texttt{proposals} line. The responder side differs from the initiator only in addresses and identities; the S3 scenario adds the configuration's key exchange to \texttt{esp\_proposals} on both peers (\texttt{render.sh --pfs}).
+Listing~\ref{lst:c1} and Listing~\ref{lst:h768} show the rendered connections of the initiator for the classical baseline C1 and the main hybrid configuration H768. Apart from their names, the two differ only in the \texttt{proposals} line. The responder's connection differs from the initiator's only in its addresses, identities and traffic selectors. For scenario S3, the configuration's key exchange is also added to \texttt{esp\_proposals} on both peers, through an option of the rendering script.
 
 \begin{lstlisting}[caption={Rendered configuration C1 (X25519), initiator.},label={lst:c1}]
 # Configuration c1: ini, classical baseline
@@ -313,14 +317,104 @@ connections {
 }
 \end{lstlisting}
 
-The daemon settings that do not belong to a connection (the reduced log level during measurements, the build switch between the stock and the patched daemon, and the \texttt{save-keys} plugin that exports the session keys in the lab) live in the provisioning scripts of the repository and are described in Section~\ref{sec:impl-verification}; the full daemon configuration files are part of the repository, not of this appendix.
+The daemon settings that do not belong to a connection live in the provisioning scripts of the repository and are described in Section~\ref{sec:impl-build}. They are the reduced log level during measurements, the build switch between the stock and the patched daemon, and the \texttt{save-keys} plugin that exports the session keys in the lab. The full daemon configuration files are part of the repository, not of this appendix.
 
 \clearpage
-\appendix{Measurement scripts}
-\placeholder{Scripts used to run the experiments and process the results.}
+\appendix{Measurement software}
+\label{app:software}
+Table~\ref{tab:app-software} lists the parts of the measurement software of Section~\ref{sec:impl-measure}, with the machine on which each part runs, its language and its size. All parts are kept under version control together with the configuration of the test bed. Listing~\ref{lst:record} shows one record of a measured run in shortened form: an initial establishment of H768 on the LAN profile. Every table and figure of Chapter~\ref{sec:results} is computed from records of this kind.
+
+\begin{table}[!ht] \centering
+    \footnotesize
+    \caption{Parts of the measurement software.}
+    \label{tab:app-software}
+    \begin{tabular}{| p{0.36\linewidth} | p{0.24\linewidth} | l | r |} \hline
+        Part & Runs on & Language & Lines \\ \hline\hline
+        Provisioning of the virtual machines, build of the daemon and of the patched variant, automatic package upgrades switched off & host and virtual machines & Bash & 603 \\ \hline
+        Configuration: rendering from the matrix, activation, build switch, lab certification authority & gateways & Bash & 243 \\ \hline
+        Network and device profiles & router & Bash & 147 \\ \hline
+        Functional checks of the test bed and decoding of captures with the session keys & host & Bash & 867 \\ \hline
+        Measurement client (VICI): set-up, rekey, tear-down, probe, CPU and memory & gateways & Python & 460 \\ \hline
+        Capture analysis: exchanges, bytes, IKE and IP fragments & router & Python & 350 \\ \hline
+        Batch and campaign drivers & host & Bash & 416 \\ \hline
+        Joiner: one record per run, validity rules, summary & host & Python & 367 \\ \hline
+        Data plane batch (S6) & host & Bash, Python & 209 \\ \hline
+        Load generator and load campaign (S7) & initiator and host & Python, Bash & 387 \\ \hline
+        Analysis: tables with one row per run, figures & host & Python & 278 \\ \hline\hline
+        Total & & & 4327 \\ \hline
+    \end{tabular}
+\end{table}
+
+\begin{lstlisting}[caption={One record of a measured run (H768, LAN profile), shortened; ``...'' marks omitted fields.},label={lst:record}]
+{
+  "config": "h768", "run": 11, "warmup": false, "valid": true,
+  "invalid_reasons": [],
+  "negotiated_ke": "CURVE_25519/KE1_ML_KEM_768",
+  "ini":  { "setup_ms": 5.502459, "cpu_usec": 2360, "rss_kb_after": 10892,
+            "proposal": { "dh-group": "CURVE_25519", "ake1": "ML_KEM_768", ... },
+            "ike_state": "ESTABLISHED", "child_state": "INSTALLED", ... },
+  "resp": { "cpu_usec": 2152, "restarted": false, ... },
+  "wire_left": {
+    "handshake_ms": 3.957, "bytes": 4708, "ike_fragments": 2, "ip_fragments": 0,
+    "exchanges": [ ...,
+      { "exchange": "IKE_INTERMEDIATE", "mid": 1,
+        "request": { "bytes": 1378, "frames": 2, "ike_fragments": 2, "ip_fragments": 0, ... },
+        ... },
+      ... ] },
+  ...
+}
+\end{lstlisting}
 
 \clearpage
 \appendix{IPsec VPN post-quantum migration readiness checklist}
-\placeholder{Checklist derived from Section~\ref{sec:reco}, reusable by operators of IPsec VPNs.}
+\label{app:checklist}
+The checklist collects the checks of Chapter~\ref{sec:reco} in the order of the migration plan of Section~\ref{sec:reco-plan}. The heading of each group names the section that explains its items.
+
+\paragraph{Inventory (Section~\ref{sec:reco-inventory}).}
+\begin{itemize}
+    \item Every tunnel is listed with both peers and, for each peer, the IKE daemon, its version and the cryptographic library it uses.
+    \item For every tunnel, the key exchange of the initial exchange, of Child SA rekeys and of reauthentication is recorded, together with the lifetimes.
+    \item For every path, the MTU, the handling of IP fragments and of ICMP ``fragmentation needed'', the round trip and the loss are known.
+    \item The time limits of the systems that wait for each tunnel are known.
+    \item Tunnels are ranked by how long their data must stay confidential and how long their migration takes.
+\end{itemize}
+
+\paragraph{Implementation (Sections~\ref{sec:reco-config} and~\ref{sec:reco-readiness}).}
+\begin{itemize}
+    \item Both peers support RFC~9242, RFC~9370 including the \texttt{IKE\_FOLLOWUP\_KE} exchange, RFC~7383 and the chosen ML-KEM parameter set.
+    \item The ML-KEM code in use carries no avoidable cost per operation; for strongSwan~6.1 and~6.2 this means OpenSSL~3.3 or newer, or a build with the patched sampling of the ML-KEM matrix.
+    \item Responders that accept many tunnels keep the default cookie thresholds.
+\end{itemize}
+
+\paragraph{Path (Sections~\ref{sec:reco-config} and~\ref{sec:reco-readiness}).}
+\begin{itemize}
+    \item UDP ports 500 and 4500 pass in both directions.
+    \item A pure configuration above ML-KEM-512 is used only on paths that pass IP fragments and ICMP ``fragmentation needed''.
+    \item On paths that drop IP fragments, the IKE fragment size is no larger than the path MTU.
+\end{itemize}
+
+\paragraph{Configuration (Sections~\ref{sec:reco-config}, \ref{sec:reco-inventory} and~\ref{sec:reco-plan}).}
+\begin{itemize}
+    \item The default key exchange is X25519 + ML-KEM-768, or P-256 + ML-KEM-768 where NIST curves are required.
+    \item Child SA rekeys and reauthentication use the hybrid as well, not only the initial exchange.
+    \item The rekey cadence and the use of a key exchange in Child SA rekeys are chosen per link, from the bytes per year they cost.
+    \item For tunnels between few peers whose data must stay confidential for a long time, a mandatory post-quantum preshared key is considered on top of the hybrid (Section~\ref{sec:reco-ppk}).
+\end{itemize}
+
+\paragraph{Cellular IoT gateways (Sections~\ref{sec:reco-iot} and~\ref{sec:reco-readiness}).}
+\begin{itemize}
+    \item The modem appears to the operating system as a network interface.
+    \item The first retransmission timeout is longer than the longest exchange on the link.
+    \item The application and the modem management wait at least as long as a set-up plus one retransmission timeout.
+    \item Rekeys with a key exchange and reauthentication run at the lowest frequency the security policy allows.
+\end{itemize}
+
+\paragraph{Roll-out and monitoring (Section~\ref{sec:reco-plan}).}
+\begin{itemize}
+    \item The hybrid is first offered with an optional additional key exchange.
+    \item For every SA, a query to the daemon confirms that the negotiated additional key exchange is ML-KEM.
+    \item The share of handshakes that need a retransmission, the IKE and IP fragments, and the CPU time of responders are monitored.
+    \item Once every peer of a tunnel negotiates ML-KEM, the optional transform is removed, and any remaining classical fallback is visible and limited in time.
+\end{itemize}
 
 \end{document}
