@@ -52,8 +52,8 @@ default for site-to-site tunnels and meter gateways. Pure configurations above M
 avoided on paths that drop fragments, and the IKE fragment size should be no larger than the path MTU.
 The retransmission timer should be longer than the longest exchange of the link. The rekey cadence
 should be chosen per link, because an hourly rekey with a key exchange moves about 27~MB a year for
-H768 against 4.6~MB for C1. For long-lived links between few peers, we propose a post-quantum
-preshared key on top of a hybrid as a second foundation.
+H768 against 4.6~MB for C1. For tunnels between few peers whose data must stay confidential for a
+long time, we propose a post-quantum preshared key on top of a hybrid as a second foundation.
 
 \subsection{Critical analysis and limitations}
 \label{sec:conclusions-limitations}
@@ -70,8 +70,8 @@ Several points remain open. The control rekey without a key exchange was about 0
 the post-quantum configurations than in C1, on the LAN and on the LTE-M profile alike. We have not explained it. Some rows of the related-work comparison rest on abstracts,
 because the full texts are closed access. The responder-load campaign used replayed requests from
 one address and covers only that load source. After the raw steps at 2000~requests per second and
-above, which ran without cookie protection, the daemon stopped answering the stats interface in
-every configuration and build. The campaign recorded 108 restarts. With cookie protection the daemon
+above, which ran without cookie protection, the daemon stopped answering the statistics command of its control
+interface in every configuration and build. The campaign recorded 108 restarts. With cookie protection the daemon
 stayed responsive (Section~\ref{sec:results-responder-load}). The first-contact cost of path MTU
 discovery appeared only in warm-up runs, so its size rests on one run per MTU value.
 
