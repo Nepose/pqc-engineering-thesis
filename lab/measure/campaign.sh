@@ -38,11 +38,12 @@ while getopts "r:n:c:s:i:" opt; do
     esac
 done
 LOSS="${LOSS:-0}" MTU="${MTU:-1500}"
-case "$scenario" in s1|s2|s3|s4|s5) ;; *) die "scenario must be s1..s5, got '$scenario'" ;; esac
+case "$scenario" in s1|s2|s3|s4|s5|s6) ;; *) die "scenario must be s1..s6, got '$scenario'" ;; esac
 case "$LOSS" in ''|*[!0-9.]*) die "LOSS must be a number (percent), got '$LOSS'" ;; esac
 case "$MTU" in ''|*[!0-9]*) die "MTU must be an integer, got '$MTU'" ;; esac
 export LOSS MTU
-sopt=(); [ "$scenario" = s1 ] || sopt=(-s "$scenario")
+sopt=(); case "$scenario" in s1|s6) ;; *) sopt=(-s "$scenario") ;; esac
+runner="$LAB/measure/batch.sh"; [ "$scenario" != s6 ] || runner="$LAB/measure/dataplane.sh"
 [ -z "$interval" ] || sopt+=(-i "$interval")
 shift $((OPTIND - 1))
 profiles=("$@")
@@ -69,7 +70,7 @@ for ((r = 0; r < rounds; r++)); do
         id="${ids[$(((i + r) % ${#ids[@]}))]}"
         info "round $((r + 1)), $((i + 1))/${#ids[@]}: $id"
         rc=0
-        "$LAB/measure/batch.sh" "$id" -n "$runs" ${sopt[@]+"${sopt[@]}"} "${profiles[@]}" > /dev/null 2>&1 || rc=$?
+        "$runner" "$id" -n "$runs" ${sopt[@]+"${sopt[@]}"} "${profiles[@]}" > /dev/null 2>&1 || rc=$?
         name="$id"; [ "${profiles[*]}" = lan ] || name="$id-$(IFS=-; echo "${profiles[*]}")"
         [ "${AUTH:-cert}" = cert ] || name="$name-$AUTH"
         [ "${BUILD:-stock}" = stock ] || name="$name-$BUILD"
@@ -77,7 +78,7 @@ for ((r = 0; r < rounds; r++)); do
         batch="$(ls -td "$REPO/results/raw/$scenario/$name"-2*/ "$REPO/results/raw/"*/"$name"-2*/ 2>/dev/null | head -n1)"
         printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$((r + 1))" "$((i + 1))" "$id" "$scenario" "$LOSS" "$MTU" "$(basename "$batch")" "$rc" >> "$list"
         [ "$rc" = 0 ] || warn "$id: batch.sh exited with $rc"
-        grep -m1 '^valid runs' "$batch/summary.txt" 2>/dev/null || true
+        grep -m1 '^valid ' "$batch/summary.txt" 2>/dev/null || true
     done
 done
 info "campaign done: $list"
