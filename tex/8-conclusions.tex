@@ -37,7 +37,7 @@ and ML-KEM-1024 failed at every MTU we measured. Their \texttt{IKE\_SA\_INIT} ca
 at the IKE layer. The hybrids survived only with an IKE fragment size below the path MTU
 (Section~\ref{sec:results-mtu}). On the NB-IoT profile with a round trip of 2.7~s, the same rekey took
 6.47~s of wire time for H768p against 2.87~s for C2 (Section~\ref{sec:reco-config}).
-The responder-load campaign showed that default cookie protection caps unauthenticated load before ML-KEM computation: in the median run, 59994 of the 60000 requests received a cookie and only 0.4~responses per second crossed the wire (Section~\ref{sec:results-responder-load}). \placeholder{Results for the resource-limited initiator.}
+The responder-load campaign showed that default cookie protection caps unauthenticated load before ML-KEM computation: in the median run, 59994 of the 60000 requests received a cookie and only 0.4~responses per second crossed the wire (Section~\ref{sec:results-responder-load}).
 
 The measurements answer the guidance question with the configuration recommendations of
 Chapter~\ref{sec:reco}: H768 as the default for site-to-site tunnels, pure configurations above
@@ -53,8 +53,7 @@ machines on a single laptop. Absolute timings and CPU figures are those of this 
 pin virtual CPUs to performance or efficiency cores, and the virtual machines run arm64 Linux
 without the performance class of an IoT gateway. The comparison between configurations matters more
 than the absolute values. The network profiles are emulated: the LTE-M profile uses nominal values,
-and the NB-IoT round-trip times come from a published measurement campaign. The resource-limited
-initiator is emulated with control-group limits, which throttle the daemon in bursts. Peers share
+and the NB-IoT round-trip times come from a published measurement campaign. Peers share
 one CPU, which adds scheduling noise to the timings, and energy cannot be measured in virtual
 machines.
 
@@ -89,7 +88,7 @@ and the proposals to carry ML-DSA remain Internet-Drafts (Section~\ref{sec:sota-
 6.1.0 implements the post-quantum preshared key of RFC~8784 but not its later mixing into
 \texttt{IKE\_INTERMEDIATE} (RFC~9867); both need measurements once implementations exist. Other
 daemons are worth comparing: Libreswan currently offers ML-KEM-768 only, and OpenBSD's iked offers a
-hybrid group outside the IKEv2 standards. On our side, the resource-limited initiator campaign is still to be run. A finer measurement of the classical curves would separate the P-384 share of
+hybrid group outside the IKEv2 standards. A finer measurement of the classical curves would separate the P-384 share of
 H1024m, and real IoT hardware with energy measurement would complement the emulated profiles.
 Protocol modifications such as selective retransmission of fragments stay out of scope here, but our
 fragmentation results quantify the problem they address.
