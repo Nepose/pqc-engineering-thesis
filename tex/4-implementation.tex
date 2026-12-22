@@ -312,9 +312,8 @@ and carry no separate integrity algorithm. Under RFC~9370, every additional key 
 keys for the same SPIs, so the export holds one key line per derivation, while Wireshark expects
 one line per SPI pair. Our decoding script makes both adjustments.
 
-A rekey check passed 12 of 12 runs across the classical, pure and hybrid configurations. Runs with
-a reduced path MTU already showed what path MTU discovery costs in IKE: the ICMP message reached
-the initiator, but the dropped request went out again, in fragments, only when the retransmission
-timer expired. Chapter~\ref{sec:results} reports the measured effect. We confirmed the
-negotiated transforms from the daemon logs and the decoded key material, so the configuration under
-test is the configuration that ran.
+Before the campaigns, we also ran each rekeying procedure, S2 to S5, once for C1, P768 and
+H768. In all 12 runs the old SA was deleted, the new SA carried traffic, and the decoded capture
+showed the exchanges that RFC~7296 and RFC~9370 prescribe. The daemon logs of every run and the
+decoded captures of the functional runs showed the transforms we had configured, so each result
+belongs to the configuration it is reported for.
