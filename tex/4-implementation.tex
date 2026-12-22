@@ -30,26 +30,9 @@ This chapter describes what we built to answer the research questions. It covers
 
 \subsection{Test environment architecture}
 \label{sec:impl-env}
-The test bed consists of three virtual machines on a single laptop (Section~\ref{sec:analysis-vpn}).
-The host runs macOS on an Apple M3 Pro. Lima, a manager for Linux virtual machines on macOS,
-provides the virtual machines through Apple Virtualization.framework. Each virtual machine runs
-Ubuntu 24.04 on arm64 with its own kernel and IPsec stack. Figure~\ref{fig:lab-topology} shows the
-roles. The initiator gateway \texttt{pqc-ini} and the responder gateway \texttt{pqc-resp} each run
-strongSwan. Each of them also holds a network namespace, a separate instance of the Linux network
-stack, which acts as a host behind the tunnel. The router \texttt{pqc-wan} carries all traffic
-between the peers. It applies the network profiles of Section~\ref{sec:method-scenarios} in the way
-described in Section~\ref{sec:impl-network}, and it captures every packet with \texttt{tcpdump}.
-All network timings thus come from the router's clock at one point on the path, and the impairment
-acts on a node whose own timing we do not measure. The non-functional requirements of
-Table~\ref{tab:req-nonfunctional} ask for both. The gateways get 2 virtual CPUs and 2~GiB of memory
-each, the router 1 virtual CPU and 1~GiB. Scripts create the whole test bed from a fresh Ubuntu
-image, so it can be rebuilt from scratch.
+The test bed consists of three virtual machines on a single laptop (Section~\ref{sec:analysis-vpn}). The host runs macOS on an Apple M3 Pro. Lima, a manager for Linux virtual machines on macOS, provides the virtual machines through Apple Virtualization.framework. Each virtual machine runs Ubuntu 24.04 on arm64 with its own kernel and IPsec stack. Figure~\ref{fig:lab-topology} shows the roles. The initiator gateway \texttt{pqc-ini} and the responder gateway \texttt{pqc-resp} each run strongSwan. Each of them also holds a network namespace, a separate instance of the Linux network stack, which acts as a host behind the tunnel. The router \texttt{pqc-wan} carries all traffic between the peers. It applies the network profiles of Section~\ref{sec:method-scenarios} in the way described in Section~\ref{sec:impl-network}, and it captures every packet with \texttt{tcpdump}. All network timings thus come from the router's clock at one point on the path, and the impairment acts on a node whose own timing we do not measure. The non-functional requirements of Table~\ref{tab:req-nonfunctional} ask for both. The gateways get 2 virtual CPUs and 2~GiB of memory each, the router 1 virtual CPU and 1~GiB. Scripts create the whole test bed from a fresh Ubuntu image, so it can be rebuilt from scratch.
 
-The initiator has the static address .100 on the network 10.10.1.0/24, the responder the same
-address on 10.10.2.0/24, and the router holds .200 on both. These addresses lie outside the range of
-dynamic leases of the virtualization host, so a lease renewal cannot renumber a peer. Behind each
-gateway, a host in the namespace \texttt{lan} carries site-to-site traffic between 172.16.1.0/24 and
-172.16.2.0/24 through the tunnel.
+The initiator has the static address .100 on the network 10.10.1.0/24, the responder the same address on 10.10.2.0/24, and the router holds .200 on both. These addresses lie outside the range of dynamic leases of the virtualization host, so a lease renewal cannot renumber a peer. Behind each gateway, a host in the namespace \texttt{lan} carries site-to-site traffic between 172.16.1.0/24 and 172.16.2.0/24 through the tunnel.
 
 \begin{figure}[!ht]
     \centering
@@ -100,113 +83,33 @@ gateway, a host in the namespace \texttt{lan} carries site-to-site traffic betwe
     \label{fig:lab-topology}
 \end{figure}
 
-Three faults that we met while bringing up the test bed changed its procedures. A nightly
-unattended upgrade once restarted \texttt{systemd-networkd} inside a gateway and wiped its addresses
-and routes. A run in that state would have failed in a way that looked like a measurement result.
-The provisioning now keeps the network state in drop-in files of networkd and checks it before
-every batch. The router's clock once fell 81 minutes behind after the host had slept, because the
-virtual network does not answer the Network Time Protocol (NTP). A clock step before every
-batch now keeps all timings on one clock. Finally, a route through the router at first passed
-the traffic for the remote LAN in cleartext whenever the tunnel was down. A blackhole route, which
-discards every packet it matches, now makes the gateway fail closed. The strongSwan policy takes
-over this traffic only while a Child SA stands.
+Three faults that we met while bringing up the test bed changed its procedures. A nightly unattended upgrade once restarted \texttt{systemd-networkd} inside a gateway and wiped its addresses and routes. A run in that state would have failed in a way that looked like a measurement result. The provisioning now keeps the network state in drop-in files of networkd and checks it before every batch. The router's clock once fell 81 minutes behind after the host had slept, because the virtual network does not answer the Network Time Protocol (NTP). A clock step before every batch now keeps all timings on one clock. Finally, a route through the router at first passed the traffic for the remote LAN in cleartext whenever the tunnel was down. A blackhole route, which discards every packet it matches, now makes the gateway fail closed. The strongSwan policy takes over this traffic only while a Child SA stands.
 
 \subsection{Build of the IKE daemon}
 \label{sec:impl-build}
-We built strongSwan 6.1.0, the latest release when we set up the test bed, from the unmodified
-release source. We checked the source archive against the release signature of the strongSwan
-project and pinned its SHA-256 hash in the configuration of the test bed, so a rebuild stops if the
-source changes. The build has one provider per primitive. OpenSSL provides X25519, the NIST curves,
-AES-GCM and SHA-2. strongSwan's own \texttt{ml} plugin provides ML-KEM-512, 768 and 1024, because
-OpenSSL~3.0.13, the version Ubuntu~24.04 ships, has no ML-KEM. Neither liboqs nor any patch is
-part of this stock build. The build also enables the VICI control interface, which the measurement
-software uses. Two more plugins are meant for the lab only: \texttt{save-keys}, which writes the IKE
-and ESP session keys in a format that Wireshark reads, and \texttt{load-tester}. We built the daemon
-once in a template virtual machine and cloned both gateways from it, so the two sides of every
-handshake run byte-identical binaries.
+We built strongSwan 6.1.0, the latest release when we set up the test bed, from the unmodified release source. We checked the source archive against the release signature of the strongSwan project and pinned its SHA-256 hash in the configuration of the test bed, so a rebuild stops if the source changes. The build has one provider per primitive. OpenSSL provides X25519, the NIST curves, AES-GCM and SHA-2. strongSwan's own \texttt{ml} plugin provides ML-KEM-512, 768 and 1024, because OpenSSL~3.0.13, the version Ubuntu~24.04 ships, has no ML-KEM. Neither liboqs nor any patch is part of this stock build. The build also enables the VICI control interface, which the measurement software uses. Two more plugins are meant for the lab only: \texttt{save-keys}, which writes the IKE and ESP session keys in a format that Wireshark reads, and \texttt{load-tester}. We built the daemon once in a template virtual machine and cloned both gateways from it, so the two sides of every handshake run byte-identical binaries.
 
-The daemon settings outside the connections live in one lab configuration file, which sets up a
-file log with millisecond timestamps and the \texttt{save-keys} plugin. During a measurement batch,
-a second file lowers the log level and switches \texttt{save-keys} off, so that writing logs and
-keys does not enter the measured CPU time (Section~\ref{sec:method-tools}). Automatic upgrades are
-switched off on all three machines, so the packages of the operating system do not change by
-themselves. Every batch records the versions of the kernel, the C library and OpenSSL on each
-machine. One security update of the OpenSSL package, from revision 3.0.13-0ubuntu3.16 to
-3.0.13-0ubuntu3.18, came in between the second LAN campaign and the campaign that compared the two
-builds. Every comparison between configurations in Chapter~\ref{sec:results} lies within one campaign,
-and all batches of a campaign ran with the same revision.
+The daemon settings outside the connections live in one lab configuration file, which sets up a file log with millisecond timestamps and the \texttt{save-keys} plugin. During a measurement batch, a second file lowers the log level and switches \texttt{save-keys} off, so that writing logs and keys does not enter the measured CPU time (Section~\ref{sec:method-tools}). Automatic upgrades are switched off on all three machines, so the packages of the operating system do not change by themselves. Every batch records the versions of the kernel, the C library and OpenSSL on each machine. One security update of the OpenSSL package, from revision 3.0.13-0ubuntu3.16 to 3.0.13-0ubuntu3.18, came in between the second LAN campaign and the campaign that compared the two builds. Every comparison between configurations in Chapter~\ref{sec:results} lies within one campaign, and all batches of a campaign ran with the same revision.
 
-To study the implementation cost of Section~\ref{sec:results-initial-xof}, each gateway holds a
-second build of the same release. It differs from the stock build by a patch of 22 changed lines in
-the function that samples the ML-KEM matrix. The patched build lives under its own installation
-prefix and shares no file with the stock build. A switch on the gateway decides which daemon binary
-the service starts. The service unit, the control group in which the kernel accounts for the
-resources of the service, the configuration files and the path of the VICI socket stay the same.
-The measurement software sees only one difference between the builds, which binary runs, and every
-batch records it. The patched code produces the same output stream as the stock code. In a separate
-test build, it passed the ML-KEM test vectors of strongSwan's \texttt{test-vectors} plugin for all
-three parameter sets.
+To study the implementation cost of Section~\ref{sec:results-initial-xof}, each gateway holds a second build of the same release. It differs from the stock build by a patch of 22 changed lines in the function that samples the ML-KEM matrix. The patched build lives under its own installation prefix and shares no file with the stock build. A switch on the gateway decides which daemon binary the service starts. The service unit, the control group in which the kernel accounts for the resources of the service, the configuration files and the path of the VICI socket stay the same. The measurement software sees only one difference between the builds, which binary runs, and every batch records it. The patched code produces the same output stream as the stock code. In a separate test build, it passed the ML-KEM test vectors of strongSwan's \texttt{test-vectors} plugin for all three parameter sets.
 
 \subsection{Classical baseline configuration}
 \label{sec:impl-baseline}
-The classical baseline C1 uses X25519 for the initial key exchange. Its IKE SA proposal is
-AES-256-GCM with a 16-byte ICV and HMAC-SHA2-384 as the PRF. ESP uses AES-256-GCM in every
-configuration (Section~\ref{sec:analysis-algorithms}). The peers authenticate with ECDSA P-256
-certificates issued by a lab certification authority. These certificates and signatures are small,
-so \texttt{IKE\_AUTH} fits into a single packet and any fragmentation we observe comes from the key
-exchange. Listing~\ref{lst:c1} in Appendix~\ref{app:config} shows the rendered connection of the
-initiator; the responder's connection differs only in its addresses, identities and traffic selectors. Rekeying and reauthentication
-are disabled in the connection, and the measurement software triggers each procedure explicitly.
-The baseline C2 replaces X25519 with P-256 and otherwise stays identical. For one control campaign,
-the same connection is rendered with a pre-shared key instead of certificates, to separate the cost
-of the key exchange from that of certificate authentication.
+The classical baseline C1 uses X25519 for the initial key exchange. Its IKE SA proposal is AES-256-GCM with a 16-byte ICV and HMAC-SHA2-384 as the PRF. ESP uses AES-256-GCM in every configuration (Section~\ref{sec:analysis-algorithms}). The peers authenticate with ECDSA P-256 certificates issued by a lab certification authority. These certificates and signatures are small, so \texttt{IKE\_AUTH} fits into a single packet and any fragmentation we observe comes from the key exchange. Listing~\ref{lst:c1} in Appendix~\ref{app:config} shows the rendered connection of the initiator; the responder's connection differs only in its addresses, identities and traffic selectors. Rekeying and reauthentication are disabled in the connection, and the measurement software triggers each procedure explicitly. The baseline C2 replaces X25519 with P-256 and otherwise stays identical. For one control campaign, the same connection is rendered with a pre-shared key instead of certificates, to separate the cost of the key exchange from that of certificate authentication.
 
 \subsection{Pure and hybrid post-quantum configurations}
 \label{sec:impl-hybrid}
-The pure configurations P512, P768 and P1024 place the ML-KEM transform (identifiers 35, 36 and 37
-of the Internet-Draft, Section~\ref{sec:sota-mlkem}) in \texttt{IKE\_SA\_INIT}. The hybrids H512,
-H768 and H1024 keep X25519 there and add ML-KEM as the first additional key exchange in
-\texttt{IKE\_INTERMEDIATE}, as RFC~9242 and RFC~9370 describe. H768p and H1024m do the same with
-P-256 and P-384 as the classical part. In the configuration, the key exchange is written in the
-\texttt{proposals} line, for example as \texttt{x25519-ke1\_mlkem768} for H768
-(Listing~\ref{lst:h768}). IKE fragmentation is enabled in every connection
-(\texttt{fragmentation = yes}). strongSwan sizes the IKE fragments to 1280 bytes by default, and we
-keep this default in every campaign. Every swanctl configuration is generated from one matrix
-(Appendix~\ref{app:config}), so the compared configurations cannot drift apart. The daemon also
-offers the post-quantum preshared key of RFC~8784 (the \texttt{ppk\_id} and \texttt{ppk\_required}
-options), but we leave it out of the compared configurations.
+The pure configurations P512, P768 and P1024 place the ML-KEM transform (identifiers 35, 36 and 37 of the Internet-Draft, Section~\ref{sec:sota-mlkem}) in \texttt{IKE\_SA\_INIT}. The hybrids H512, H768 and H1024 keep X25519 there and add ML-KEM as the first additional key exchange in \texttt{IKE\_INTERMEDIATE}, as RFC~9242 and RFC~9370 describe. H768p and H1024m do the same with P-256 and P-384 as the classical part. In the configuration, the key exchange is written in the \texttt{proposals} line, for example as \texttt{x25519-ke1\_mlkem768} for H768 (Listing~\ref{lst:h768}). IKE fragmentation is enabled in every connection (\texttt{fragmentation = yes}). strongSwan sizes the IKE fragments to 1280 bytes by default, and we keep this default in every campaign. Every swanctl configuration is generated from one matrix (Appendix~\ref{app:config}), so the compared configurations cannot drift apart. The daemon also offers the post-quantum preshared key of RFC~8784 (the \texttt{ppk\_id} and \texttt{ppk\_required} options), but we leave it out of the compared configurations.
 
 \subsection{Network emulation}
 \label{sec:impl-network}
-The router applies every network profile to the outgoing side of each of its two interfaces, so
-each direction gets its own delay, rate and loss. On each interface, one queue of netem, the network
-emulator of the Linux kernel, holds all three values of the profile. A priority queue in front of it
-sends only the IPv4 packets addressed to the gateway on that side through netem. The Address
-Resolution Protocol (ARP) and the management traffic of the virtual machines take an unimpaired
-band of this queue, for the reason given in Section~\ref{sec:method-scenarios}. To reduce the path
-MTU, we lower the MTU of the router's two interfaces, while the gateways keep 1500 bytes. The
-bottleneck then lies in the middle of the path, as it would inside a mobile core network. If an
-oversized packet carries the don't-fragment bit, the router answers with the message
-``fragmentation needed'' of the Internet Control Message Protocol (ICMP). It fragments all other
-oversized packets. Fragment dropping is a rule of nftables, the packet filter of Linux, that
-discards every IPv4 packet with a fragment offset or the more-fragments flag. The rule runs before
-connection tracking, the part of the kernel that follows each flow and would reassemble the
-fragments, so it sees each fragment as it arrives. Every batch starts from a clean state and
-applies its profile anew.
+The router applies every network profile to the outgoing side of each of its two interfaces, so each direction gets its own delay, rate and loss. On each interface, one queue of netem, the network emulator of the Linux kernel, holds all three values of the profile. A priority queue in front of it sends only the IPv4 packets addressed to the gateway on that side through netem. The Address Resolution Protocol (ARP) and the management traffic of the virtual machines take an unimpaired band of this queue, for the reason given in Section~\ref{sec:method-scenarios}. To reduce the path MTU, we lower the MTU of the router's two interfaces, while the gateways keep 1500 bytes. The bottleneck then lies in the middle of the path, as it would inside a mobile core network. If an oversized packet carries the don't-fragment bit, the router answers with the message ``fragmentation needed'' of the Internet Control Message Protocol (ICMP). It fragments all other oversized packets. Fragment dropping is a rule of nftables, the packet filter of Linux, that discards every IPv4 packet with a fragment offset or the more-fragments flag. The rule runs before connection tracking, the part of the kernel that follows each flow and would reassemble the fragments, so it sees each fragment as it arrives. Every batch starts from a clean state and applies its profile anew.
 
-The router needed one change to keep its timing right. Its virtual CPU halted when idle, and the
-hypervisor woke it up late. As a result, netem added 2 to 9~ms per direction to the configured
-delay, and the LTE-M profile showed a round trip of 107~ms instead of 101.6~ms. We now boot the
-router with an idle loop that polls instead of halting. This removed the excess delay but keeps one
-core of the host busy. On the gateways the same change did not alter the set-up times, so they keep
-the default. Before every campaign, a check measures each profile against its configuration
-(Table~\ref{tab:profiles}).
+The router needed one change to keep its timing right. Its virtual CPU halted when idle, and the hypervisor woke it up late. As a result, netem added 2 to 9~ms per direction to the configured delay, and the LTE-M profile showed a round trip of 107~ms instead of 101.6~ms. We now boot the router with an idle loop that polls instead of halting. This removed the excess delay but keeps one core of the host busy. On the gateways the same change did not alter the set-up times, so they keep the default. Before every campaign, a check measures each profile against its configuration (Table~\ref{tab:profiles}).
 
 \subsection{Measurement software}
 \label{sec:impl-measure}
-We wrote the measurement software for this thesis in Bash and Python, about 4300 lines in all. It
-is kept under version control together with the configuration of the test bed.
-Figure~\ref{fig:impl-measure} shows how its parts work together in one batch.
+We wrote the measurement software for this thesis in Bash and Python, about 4300 lines in all. It is kept under version control together with the configuration of the test bed. Figure~\ref{fig:impl-measure} shows how its parts work together in one batch.
 
 \begin{figure}[!ht]
     \centering
@@ -241,56 +144,17 @@ Figure~\ref{fig:impl-measure} shows how its parts work together in one batch.
     \label{fig:impl-measure}
 \end{figure}
 
-A measurement client runs on each gateway and talks to the daemon over VICI. On the initiator it
-starts a set-up, a rekey or a tear-down. It times each procedure from the request to the event in
-which the daemon reports the Child SA as installed. For this it reads the monotonic clock of its
-own process, which does not jump when the system clock is stepped. The client reads the CPU time of
-the daemon from the control group of its service, in microseconds and over all threads. The
-per-process counters of the kernel advance in steps of 10~ms. That is longer than a whole handshake
-on the LAN, so these counters would hide the differences we look for. The client also reads the
-resident memory of the daemon and, after each run, the proposal that the daemon reports as
-negotiated.
+A measurement client runs on each gateway and talks to the daemon over VICI. On the initiator it starts a set-up, a rekey or a tear-down. It times each procedure from the request to the event in which the daemon reports the Child SA as installed. For this it reads the monotonic clock of its own process, which does not jump when the system clock is stepped. The client reads the CPU time of the daemon from the control group of its service, in microseconds and over all threads. The per-process counters of the kernel advance in steps of 10~ms. That is longer than a whole handshake on the LAN, so these counters would hide the differences we look for. The client also reads the resident memory of the daemon and, after each run, the proposal that the daemon reports as negotiated.
 
-Two captures on the router record every packet between the gateways, one per interface. A capture
-analyser reads only the clear parts of each packet: the IP header, the IKE header and, under
-RFC~7383, the header of the encrypted fragment payload. They carry the exchange type, the message ID,
-the response flag and the fragment number, all outside the encryption. The analyser therefore needs no session keys. It groups the
-packets by IKE SA and exchange and computes the time of each exchange, its bytes and its IKE and IP
-fragments. Each IP fragment is assigned to its datagram by source, destination and the IP
-identification field. We do not use the reassembly of the packet analyser \texttt{tshark} for this,
-because in one pass it does not mark every fragment and would undercount them.
+Two captures on the router record every packet between the gateways, one per interface. A capture analyser reads only the clear parts of each packet: the IP header, the IKE header and, under RFC~7383, the header of the encrypted fragment payload. They carry the exchange type, the message ID, the response flag and the fragment number, all outside the encryption. The analyser therefore needs no session keys. It groups the packets by IKE SA and exchange and computes the time of each exchange, its bytes and its IKE and IP fragments. Each IP fragment is assigned to its datagram by source, destination and the IP identification field. We do not use the reassembly of the packet analyser \texttt{tshark} for this, because in one pass it does not mark every fragment and would undercount them.
 
-A batch driver on the host runs one batch. It sets the clocks of the virtual machines, applies the
-profile, restarts both daemons with the configuration under test and starts the captures. It then
-performs the runs and collects the captures, the client records and the daemon logs. A joiner
-merges the client records and the capture statistics into one record per run and applies the
-validity rules of Section~\ref{sec:method-metrics}. Invalid runs stay in the records with their
-reason. Every batch also stores its configuration, profile and daemon build, the package versions
-of all three machines and the version of the scripts. It records the offsets of the machines'
-clocks from the host before and after the batch as well. A campaign driver runs rounds of batches
-in rotated order (Section~\ref{sec:method-tools}). It refuses to start when the scripts differ from
-their committed version, so every batch can be traced back to the code that produced it. Both
-drivers keep the host awake while they run. We added this after the host once fell asleep during
-two batches and left the clocks of the virtual machines hours behind.
+A batch driver on the host runs one batch. It sets the clocks of the virtual machines, applies the profile, restarts both daemons with the configuration under test and starts the captures. It then performs the runs and collects the captures, the client records and the daemon logs. A joiner merges the client records and the capture statistics into one record per run and applies the validity rules of Section~\ref{sec:method-metrics}. Invalid runs stay in the records with their reason. Every batch also stores its configuration, profile and daemon build, the package versions of all three machines and the version of the scripts. It records the offsets of the machines' clocks from the host before and after the batch as well. A campaign driver runs rounds of batches in rotated order (Section~\ref{sec:method-tools}). It refuses to start when the scripts differ from their committed version, so every batch can be traced back to the code that produced it. Both drivers keep the host awake while they run. We added this after the host once fell asleep during two batches and left the clocks of the virtual machines hours behind.
 
-For the rekeys, the client first sets up a tunnel. It then starts a probe that sends one UDP packet
-through the tunnel every 10~ms, or every 500~ms on the NB-IoT profiles, where a packet every 10~ms
-would fill the link. The client triggers the rekey over VICI and polls the daemon until exactly one
-IKE SA and one installed Child SA with new SPIs are left. A receiver in the namespace behind the
-responder counts lost, late and duplicated probe packets and the longest gap between two of them.
+For the rekeys, the client first sets up a tunnel. It then starts a probe that sends one UDP packet through the tunnel every 10~ms, or every 500~ms on the NB-IoT profiles, where a packet every 10~ms would fill the link. The client triggers the rekey over VICI and polls the daemon until exactly one IKE SA and one installed Child SA with new SPIs are left. A receiver in the namespace behind the responder counts lost, late and duplicated probe packets and the longest gap between two of them.
 
-Two more tools serve S6 and S7. The data-plane batch sets up one tunnel and runs pings and TCP
-transfers through it (Section~\ref{sec:method-scenarios}). The load generator for S7 takes the first
-\texttt{IKE\_SA\_INIT} request from a capture of a real set-up of the configuration. It sends this
-request again at a fixed rate, each time with a new random SPI, and counts the responses by kind: a
-key-exchange response, a cookie request, or anything else. We did not use the \texttt{load-tester}
-plugin for S7. The plugin runs complete handshakes, so its sender computes as much as the
-responder. Our generator computes nothing, like an attacker who replays requests.
+Two more tools serve S6 and S7. The data-plane batch sets up one tunnel and runs pings and TCP transfers through it (Section~\ref{sec:method-scenarios}). The load generator for S7 takes the first \texttt{IKE\_SA\_INIT} request from a capture of a real set-up of the configuration. It sends this request again at a fixed rate, each time with a new random SPI, and counts the responses by kind: a key-exchange response, a cookie request, or anything else. We did not use the \texttt{load-tester} plugin for S7. The plugin runs complete handshakes, so its sender computes as much as the responder. Our generator computes nothing, like an attacker who replays requests.
 
-The analysis only reads the raw records. One script turns the records of a campaign into a table
-with one row per run. A second script draws every figure of Chapter~\ref{sec:results} from these
-tables, so no figure is edited by hand. The tables carry no key material and are kept with the
-sources of the thesis.
+The analysis only reads the raw records. One script turns the records of a campaign into a table with one row per run. A second script draws every figure of Chapter~\ref{sec:results} from these tables, so no figure is edited by hand. The tables carry no key material and are kept with the sources of the thesis.
 
 \subsection{Meter gateway}
 \label{sec:impl-gateway}
@@ -298,22 +162,6 @@ sources of the thesis.
 
 \subsection{Functional verification}
 \label{sec:impl-verification}
-We check in every run that the SA is established and that the negotiated proposal is the intended
-one (Section~\ref{sec:method-metrics}). That the traffic is protected, the third check of
-Table~\ref{tab:req-functional}, the functional runs before the campaigns verified end to end. A tunnel check showed ESP on the router and carried iperf3
-traffic between the hosts behind the gateways. With the session keys exported by the
-\texttt{save-keys} plugin, Wireshark decoded the encrypted exchanges. The
-\texttt{IKE\_INTERMEDIATE} messages of the hybrids appeared with the expected key-exchange sizes,
-and the fragmentation pattern matched the design. P512 established without any fragment. H512
-needed no IKE fragment either, because both its \texttt{IKE\_INTERMEDIATE} messages stayed below
-1280 bytes. H1024 split its \texttt{IKE\_INTERMEDIATE} exchange into IKE fragments. Wireshark~4
-needs two adjustments to the exported keys. AES-GCM entries for ESP must name the length of the ICV
-and carry no separate integrity algorithm. Under RFC~9370, every additional key exchange derives new
-keys for the same SPIs, so the export holds one key line per derivation, while Wireshark expects
-one line per SPI pair. Our decoding script makes both adjustments.
+We check in every run that the SA is established and that the negotiated proposal is the intended one (Section~\ref{sec:method-metrics}). That the traffic is protected, the third check of Table~\ref{tab:req-functional}, the functional runs before the campaigns verified end to end. A tunnel check showed ESP on the router and carried iperf3 traffic between the hosts behind the gateways. With the session keys exported by the \texttt{save-keys} plugin, Wireshark decoded the encrypted exchanges. The \texttt{IKE\_INTERMEDIATE} messages of the hybrids appeared with the expected key-exchange sizes, and the fragmentation pattern matched the design. P512 established without any fragment. H512 needed no IKE fragment either, because both its \texttt{IKE\_INTERMEDIATE} messages stayed below 1280 bytes. H1024 split its \texttt{IKE\_INTERMEDIATE} exchange into IKE fragments. Wireshark~4 needs two adjustments to the exported keys. AES-GCM entries for ESP must name the length of the ICV and carry no separate integrity algorithm. Under RFC~9370, every additional key exchange derives new keys for the same SPIs, so the export holds one key line per derivation, while Wireshark expects one line per SPI pair. Our decoding script makes both adjustments.
 
-Before the campaigns, we also ran each rekeying procedure, S2 to S5, once for C1, P768 and
-H768. In all 12 runs the old SA was deleted, the new SA carried traffic, and the decoded capture
-showed the exchanges that RFC~7296 and RFC~9370 prescribe. The daemon logs of every run and the
-decoded captures of the functional runs showed the transforms we had configured, so each result
-belongs to the configuration it is reported for.
+Before the campaigns, we also ran each rekeying procedure, S2 to S5, once for C1, P768 and H768. In all 12 runs the old SA was deleted, the new SA carried traffic, and the decoded capture showed the exchanges that RFC~7296 and RFC~9370 prescribe. The daemon logs of every run and the decoded captures of the functional runs showed the transforms we had configured, so each result belongs to the configuration it is reported for.
