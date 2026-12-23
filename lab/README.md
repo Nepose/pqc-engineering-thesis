@@ -54,6 +54,19 @@ By hand, a configuration is activated with `sudo /opt/pqc-lab/swanctl/use.sh res
 | L6 measurement client | `lab/lima/lab.sh sync`, then `lab/measure/batch.sh <id> [-s s1..s5] [-n 30] [<profile> ...]` | one record per run (S1) or per rekey (S2–S5) in `results/raw/<scenario>/<batch>/runs.jsonl`; the pcap totals equal those of `tunnel-check.sh` for the same configuration |
 | L7 network profiles | restart `pqc-wan` once after `lab.sh net` (idle polling, see Rules), then `lab/checks/profile-check.sh` | all checks PASS; the report in `results/l7/` holds the measured RTT, rate and loss of each profile for chapter 5 |
 
+## Second implementation: Libreswan
+
+`lab/libreswan/` repeats a subset of the campaigns with Libreswan 5.4.2 and NSS 3.129, built from verified sources because the NSS of Ubuntu 24.04 has no ML-KEM. It runs in its own VMs, cloned from `pqc-base` (same system, same lab PKI), next to the strongSwan peers and through the same `pqc-wan`.
+
+| Step | Command |
+|---|---|
+| Build in `pqc-lsw` | `lab/libreswan/lsw.sh build` |
+| Clone `pqc-lsw-ini` (10.10.1.110) and `pqc-lsw-resp` (10.10.2.110) | `lab/libreswan/lsw.sh peers` |
+| One batch | `lab/libreswan/batch.sh <id> [-s s1..s4] [-n 30] [<profile> ...]` |
+| One campaign | `lab/libreswan/campaign.sh [-r 3] [-n 100] [-s s1..s4] [-c "<id> ..."] [<profile> ...]` |
+
+The records go to `results/raw/libreswan/<scenario>/` in the format of `lab/measure/join.py`. NSS has no ML-KEM-512, so `p512` and `h512` do not run. The CPU time is that of the pluto process without its updown scripts.
+
 ## Rules
 
 - **Lab only.** The keys, the PKI and the `save-keys` plugin, which writes session keys to disk for Wireshark, must never be used on a real gateway.
