@@ -172,8 +172,8 @@ Two open-source IKEv2 daemons for Linux, strongSwan~\cite{strongswan} and Libres
     \begin{tabular}{| p{0.36\linewidth} | p{0.26\linewidth} | p{0.26\linewidth} |} \hline
         Feature & strongSwan 6.2 & Libreswan 5.4 \\ \hline\hline
         RFC~9242 \texttt{IKE\_INTERMEDIATE} & yes (since 6.0) & yes \\ \hline
-        RFC~9370 additional KEs, \texttt{IKE\_FOLLOWUP\_KE} & yes (since 6.0, Dec.\ 2024) & yes (since 5.4, Aug.\ 2026) \\ \hline
-        ML-KEM parameter sets           & 512, 768, 1024 & 768 only \\ \hline
+        RFC~9370 additional KEs, \texttt{IKE\_FOLLOWUP\_KE} & yes (since 6.0, Dec.\ 2024) & yes (since 5.4, Aug.\ 2026), but not in the Child SA rekey (Section~\ref{sec:analysis-vpn}) \\ \hline
+        ML-KEM parameter sets           & 512, 768, 1024 & 768, 1024 (512 off by default) \\ \hline
     \end{tabular}
 \end{table}
 % TODO: re-check versions before submission.
