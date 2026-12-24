@@ -52,3 +52,4 @@ conn $id
     ikelifetime=24h
     salifetime=24h
 CONF
+[ -z "${PQC_RETRANSMIT_TIMEOUT:-}" ] || echo "    retransmit-interval=$((PQC_RETRANSMIT_TIMEOUT * 1000))"

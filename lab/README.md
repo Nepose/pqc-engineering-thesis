@@ -65,7 +65,7 @@ By hand, a configuration is activated with `sudo /opt/pqc-lab/swanctl/use.sh res
 | One batch | `lab/libreswan/batch.sh <id> [-s s1..s4] [-n 30] [<profile> ...]` |
 | One campaign | `lab/libreswan/campaign.sh [-r 3] [-n 100] [-s s1..s4] [-c "<id> ..."] [<profile> ...]` |
 
-The records go to `results/raw/libreswan/<scenario>/` in the format of `lab/measure/join.py`. NSS has no ML-KEM-512, so `p512` and `h512` do not run. The CPU time is that of the pluto process without its updown scripts.
+The records go to `results/raw/libreswan/<scenario>/` in the format of `lab/measure/join.py`. The default build of Libreswan leaves out ML-KEM-512, so `p512` and `h512` do not run. `PQC_RETRANSMIT_TIMEOUT=<s>` sets the first retransmission (default 0.5 s). The CPU time is that of the pluto process without its updown scripts.
 
 ## Rules
 

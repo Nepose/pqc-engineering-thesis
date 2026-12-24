@@ -12,7 +12,7 @@ REPO="$(cd "$LAB/.." && pwd)"
 INI=pqc-lsw-ini
 RESP=pqc-lsw-resp
 
-usage="usage: [LOSS=<%>] [MTU=<bytes>] [SETUP_TIMEOUT=<s>] $0 <config-id> [-s s1|s2|s3|s4] [-n <runs>] [-w <warm-up>] [-i <probe interval ms>] [<profile> ...]"
+usage="usage: [LOSS=<%>] [MTU=<bytes>] [SETUP_TIMEOUT=<s>] [PQC_RETRANSMIT_TIMEOUT=<s>] $0 <config-id> [-s s1|s2|s3|s4] [-n <runs>] [-w <warm-up>] [-i <probe interval ms>] [<profile> ...]"
 id="${1:-}"
 [ -n "$id" ] && [ "${id#-}" = "$id" ] || die "$usage"
 shift
@@ -29,7 +29,8 @@ profiles=("$@")
 case "$scen" in s1|s2|s3|s4) ;; *) die "scenario must be s1, s2, s3 or s4" ;; esac
 setup_to="${SETUP_TIMEOUT:-30}"
 down_to=5; [ "$setup_to" -le 30 ] || down_to="$setup_to"
-LOSS="${LOSS:-}" MTU="${MTU:-}"
+LOSS="${LOSS:-}" MTU="${MTU:-}" retransmit="${PQC_RETRANSMIT_TIMEOUT:-}"
+use_env=""; [ -z "$retransmit" ] || use_env="PQC_RETRANSMIT_TIMEOUT=$retransmit "
 wan_env="PQC_INI_IP=$INI_IP PQC_RESP_IP=$RESP_IP "
 [ -z "$LOSS" ] || wan_env="${wan_env}LOSS=$LOSS "
 [ -z "$MTU" ] || wan_env="${wan_env}MTU=$MTU "
@@ -85,8 +86,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-vm "$RESP" "$LAB_VM_DIR/libreswan/use.sh resp $id$use_opts" > "$out/use-resp.txt" 2>&1
-vm "$INI" "$LAB_VM_DIR/libreswan/use.sh ini $id$use_opts" > "$out/use-ini.txt" 2>&1
+vm "$RESP" "${use_env}$LAB_VM_DIR/libreswan/use.sh resp $id$use_opts" > "$out/use-resp.txt" 2>&1
+vm "$INI" "${use_env}$LAB_VM_DIR/libreswan/use.sh ini $id$use_opts" > "$out/use-ini.txt" 2>&1
 pluto_ini="$(vm "$INI" 'sha256sum $(readlink /proc/$(systemctl show -p MainPID --value ipsec)/exe) | cut -c1-16')"
 pluto_resp="$(vm "$RESP" 'sha256sum $(readlink /proc/$(systemctl show -p MainPID --value ipsec)/exe) | cut -c1-16')"
 [ "$pluto_ini" = "$pluto_resp" ] || die "the peers run different pluto binaries"
@@ -172,7 +173,7 @@ cat > "$out/batch.json" <<JSON
   "auth": "cert",
   "build": "stock",
   "pluto_sha256": "$pluto_ini",
-  "retransmit": {"timeout": "", "base": "", "tries": ""},
+  "retransmit": {"timeout": "$retransmit", "base": "", "tries": ""},
   "probe": $probe,
   "probe_interval_ms": $interval,
   "settle_s": $settle,
