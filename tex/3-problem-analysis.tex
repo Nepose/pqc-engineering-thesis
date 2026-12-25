@@ -32,7 +32,7 @@ The questions on establishment and rekeying form the generic core of our work. T
 \subsection{Scope}
 \label{sec:analysis-scope}
 
-The core of our work is generic: the cost of ML-KEM in the key exchange of IKEv2. As we've already mentioned in the introduction, three use cases are meant to give it context and shape the test conditions. The Internet of Things is the main one, as we pursued studies towards it; it sets the link profiles, and it is the only use case we also test on real hardware.
+The core of our work is generic: the cost of ML-KEM in the key exchange of IKEv2. As the introduction mentioned, three use cases give it context and shape the test conditions. The Internet of Things is the main one; it sets the link profiles, and it is the only use case we also test on real hardware.
 
 \subsubsection*{Case study of smart metering}
 
@@ -48,6 +48,7 @@ We cover KEM-based key exchange, pure and hybrid ML-KEM, for the initial IKE SA 
 \begin{itemize}
     \item \textbf{Post-quantum authentication} (Section~\ref{sec:sota-pqauth}). Authentication stays classical and identical in every configuration, so that only the key exchange varies.
     \item \textbf{Post-quantum preshared keys} (Section~\ref{sec:sota-ppk}). They need no new algorithm and add almost no bytes, so there is little to measure. Chapter~\ref{sec:reco} discusses them as a migration option.
+    \item \textbf{Quantum key distribution.} It needs dedicated hardware and point-to-point links, and the national agencies position it as complementary to PQC rather than as the migration path~\cite{jointPqc2024}; our question is what ML-KEM costs in the IKEv2 that operators run today.
     \item \textbf{Changes to the protocol or the implementation}, such as selective retransmission of fragments or composite keys over TCP (Section~\ref{sec:sota-impl}). We measure what an operator can deploy today. The one patched build in Section~\ref{sec:results-initial-xof} serves only to explain a cost of the stock build.
     \item \textbf{Energy consumption.} Energy cannot be measured meaningfully in virtual machines. On the meter gateway we measure the bytes and the airtime that drive the energy cost, not the energy itself.
     \item \textbf{Production infrastructure.} The lab is isolated. The meter gateway uses a public cellular network and a rented cloud server, but carries only our own traffic, with our own certificates, and touches no system of an operator or utility.
