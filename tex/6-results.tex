@@ -63,9 +63,9 @@
 
 The measurements of this section come from scenario~S1 on the LAN profile. One campaign interleaved three batches of 100 runs per configuration, in an order rotated by one position from round to round. One warm-up run per batch preceded the measured runs and is excluded. Every measured run was valid: the intended proposal was negotiated and the capture was complete. Table~\ref{tab:res-s1-lan} lists the distributions, and Figures~\ref{fig:res-s1-lan-time} and~\ref{fig:res-s1-lan-bytes} show the same data. The optional baseline C2 (P-256) stayed within 4\,\% of C1 on every metric and is left out of both.
 
-On the LAN, the wire handshake took a median of 2.03~ms for C1 and 5.31~ms for H1024. The client set-up, which adds the daemon and control-interface overhead, took 3.48~ms and 6.75~ms. The time result matches the expected effect ``Establishment: time and CPU'': a hybrid is slower than the pure configuration of the same level, because it performs one more exchange. The CPU result does not. We expected the CPU time per handshake to grow only moderately. Instead, the initiator's CPU time doubled from 1.53~ms (C1) to 3.11~ms (H1024), and the responder's grew from 1.24~ms to 2.76~ms. Even P768, with the same two exchanges as C1, cost 0.74~ms more. We traced this to the ML-KEM implementation of the strongSwan build rather than to the algorithm; the subsection on the implementation cost below gives the evidence. Memory stayed flat: the daemon's resident set after establishment was 11.2--11.5~MiB in every configuration, and the peak of H1024 was 2.4\,\% above C1.
+On the LAN, the wire handshake took a median of 2.03~ms for C1 and 5.31~ms for H1024. The client set-up, which adds the daemon and control-interface overhead, took 3.48~ms and 6.75~ms. The time result matches the expected effect ``Establishment: time and CPU'': a hybrid is slower than the pure configuration of the same level, because it performs one more exchange. The CPU result does not. We expected the CPU time per handshake to grow only moderately. Instead, the initiator's CPU time doubled from 1.53~ms (C1) to 3.11~ms (H1024), and the responder's grew from 1.24~ms to 2.76~ms. Even P768, with the same two exchanges as C1, cost 0.74~ms more. We traced this to the ML-KEM implementation of the strongSwan build rather than to the algorithm; the subsection on the implementation cost below gives the evidence. Memory stayed flat: the daemon's resident set after establishment had a median between 11.0 and 11.3~MiB depending on the configuration, and the peak of H1024 was 2.4\,\% above C1.
 
-The bytes confirm the expected effect ``Establishment: messages and bytes''. Pure configurations keep two exchanges and grow \texttt{IKE\_SA\_INIT}, from 260/293~B (request/response) for C1 to 1816/1849~B for P1024. Hybrids keep the classical \texttt{IKE\_SA\_INIT} of 276/309~B and carry ML-KEM in \texttt{IKE\_INTERMEDIATE}. For H1024, the request and the response of that exchange measured 1762~B each. \texttt{IKE\_AUTH} was identical in every configuration, 816~B towards the responder and 744~B back, because only the key exchange varies. Figure~\ref{fig:res-s1-lan-bytes} stacks the same data by exchange.
+The bytes confirm the expected effect ``Establishment: messages and bytes''. Pure configurations keep two exchanges and grow \texttt{IKE\_SA\_INIT}, from 260/293~B (request/response) for C1 to 1796/1829~B for P1024 (1816/1849~B on the wire with the extra fragment headers). Hybrids keep the classical \texttt{IKE\_SA\_INIT} of 276/309~B and carry ML-KEM in \texttt{IKE\_INTERMEDIATE}. For H1024, the request and the response of that exchange measured 1762~B each. \texttt{IKE\_AUTH} was identical in every configuration, 816~B towards the responder and 744~B back, because only the key exchange varies. Figure~\ref{fig:res-s1-lan-bytes} stacks the same data by exchange.
 
 The expected effect ``Establishment: size limits'' is confirmed. P1024 exceeds the 1500-byte MTU in \texttt{IKE\_SA\_INIT} and was IP-fragmented in every run: four fragments on the left capture, two per direction. P768 fits into 1500 bytes, P512 into 1500 and 1280. The hybrids fragment inside IKE instead: H768 split its \texttt{IKE\_INTERMEDIATE} request into two IKE fragments, and H1024 split both its request and its response into two, so no message exceeded the MTU on the wire. H512 needed no fragmentation at all.
 
@@ -104,7 +104,7 @@ For an operator, the absolute times are small: every configuration establishes i
     \label{fig:res-s1-lan-bytes}
 \end{figure}
 
-\subsubsection*{Data plane control}
+\subsubsection{Data plane control}
 \label{sec:results-dataplane}
 We measured the protected traffic in scenario~S6 for C1, P768, H768 and H1024 on the LAN, in three interleaved batches of ten repetitions per configuration. Each repetition sent 50 pings and one TCP transfer through the tunnel. All 120 repetitions were valid, and no ping was lost. Table~\ref{tab:res-s6} lists the results.
 
@@ -112,6 +112,7 @@ The median TCP rate lay between 3.45 and 3.65~Gbit/s, and the median ping round 
 
 \begin{table}[!ht] \centering
     \footnotesize
+    % Provenance: results/raw/s6/campaign-lan-20261221T215715Z.tsv, measurement scripts at commit 06cc9c2
     \caption{Data plane control (scenario S6) on the LAN profile, $N=30$ TCP transfers of 10~s and 1500 pings per configuration in three interleaved batches. Rate at the receiver through the tunnel; round trip of a ping between the hosts behind the gateways.}
     \label{tab:res-s6}
     \begin{tabular}{| l | r | r | r | r | r | r |} \hline
@@ -124,7 +125,7 @@ The median TCP rate lay between 3.45 and 3.65~Gbit/s, and the median ping round 
     \end{tabular}
 \end{table}
 
-\subsubsection*{Hybrids on NIST curves and a pre-shared-key control}
+\subsubsection{Hybrids on NIST curves and a pre-shared-key control}
 \label{sec:results-initial-nist}
 
 % Voice: first person plural ("we"), as a sample for the voice decision.
@@ -151,17 +152,16 @@ The pre-shared key removed 922~B from \texttt{IKE\_AUTH}, which shrank from 816/
     \end{tabular}
 \end{table}
 
-\subsubsection*{Cost of the ML-KEM implementation}
+\subsubsection{Cost of the ML-KEM implementation}
 \label{sec:results-initial-xof}
 
 % Data: results/bench/ke-speed-20261211T105852Z.txt (stock, pqc-ini);
 % notes/reports/strongswan-xof-variant.md (stock vs patch, pqc-base, same hour);
 % M1 campaigns results/raw/s1/campaign-lan-20261213T15*.tsv and -T160059Z.tsv;
 % batch c1-20261213T155628Z excluded (LaTeX build on the host), replaced by c1-20261213T161200Z.
-To find where the CPU time went, we timed each key-exchange operation in isolation with the \texttt{dh\_speed} tool of strongSwan, on the same libraries the daemon uses (2000 rounds, five repetitions). ML-KEM-768 \emph{KeyGen} took 0.714~ms and \emph{Encaps} 0.716~ms, while \emph{Decaps} took 0.030~ms and one X25519 operation 0.027~ms. The three ML-KEM operations do comparable arithmetic, so a factor of 24 between \emph{KeyGen} and \emph{Decaps} pointed at something outside the algorithm.
+To find where the CPU time went, we timed each key-exchange operation in isolation with the \texttt{dh\_speed} tool of strongSwan, on the same libraries the daemon uses (2000 rounds, five repetitions). ML-KEM-768 \emph{KeyGen} took 0.74~ms and \emph{Encaps} 0.74~ms (medians of the five repetitions), while \emph{Decaps} took 0.030~ms and one X25519 operation 0.028~ms. The three ML-KEM operations do comparable arithmetic, so a factor of 24 between \emph{KeyGen} and \emph{Decaps} pointed at something outside the algorithm.
 
-The cause is in how the \texttt{ml} plugin of strongSwan~6.1.0 builds the public matrix. It samples the matrix from a SHAKE-128 stream and reads that stream three bytes at a time. SHAKE-128 is an extendable-output function, a hash function whose output can be read to any length. With OpenSSL~3.0, the version Ubuntu~24.04 ships, every read of such a function recomputes the output from the start; strongSwan uses the incremental interface of OpenSSL only from version~3.3 on. Expanding the matrix therefore costs time quadratic in its length. \emph{KeyGen} and \emph{Encaps} expand the matrix and pay this cost; in this implementation, \emph{Decaps} does not. We wrote a patch of 22 changed lines that reads the stream in chunks of three SHAKE-128 blocks (504~bytes) and hands out three bytes at a time from that buffer. The output stream is unchanged: the ML-KEM test vectors of strongSwan still pass, and both peers derive the same secret. With the patch, \emph{KeyGen} of ML-KEM-768 took 0.028~ms, 26 times less. \emph{Decaps} and X25519 did not change. Linking the unpatched code against OpenSSL~3.5 gave similar times. The release 6.2.0 and the development branch of strongSwan still read three bytes at a time.
-% TODO when filed: cite the upstream issue.
+The cause is in how the \texttt{ml} plugin of strongSwan~6.1.0 builds the public matrix. It samples the matrix from a SHAKE-128 stream and reads that stream three bytes at a time. SHAKE-128 is an extendable-output function, a hash function whose output can be read to any length. With OpenSSL~3.0, the version Ubuntu~24.04 ships, every read of such a function recomputes the output from the start; strongSwan uses the incremental interface of OpenSSL only from version~3.3 on. Expanding the matrix therefore costs time quadratic in its length. \emph{KeyGen} and \emph{Encaps} expand the matrix and pay this cost; in this implementation, \emph{Decaps} does not. We wrote a patch of 22 changed lines that reads the stream in chunks of three SHAKE-128 blocks (504~bytes) and hands out three bytes at a time from that buffer. The output stream is unchanged: the ML-KEM test vectors of strongSwan still pass, and both peers derive the same secret. With the patch, \emph{KeyGen} of ML-KEM-768 took 0.028~ms, 26 times less. \emph{Decaps} and X25519 did not change. Linking the unpatched code against OpenSSL~3.5 gave similar times. The release 6.2.0 and the development branch of strongSwan still read three bytes at a time (reported upstream as strongSwan issue~\#3252~\cite{strongswanIssue3252}).
 
 We then repeated the establishment campaign with both builds on the LAN, again with three interleaved batches of 100 runs per configuration. The builds alternated from round to round. Only the daemon binary changed; the configuration, the service unit, the control group and the control interface stayed the same. One batch had to be repeated because a document build ran on the host during it. Table~\ref{tab:res-s1-lan-xof} shows the result. With the patched build, P768 established in 2.06~ms with 1.57~ms of initiator CPU, the same as C1 (2.11~ms, 1.59~ms). P1024 was 0.05~ms slower than C1. The gap between client set-up and wire handshake of the pure configurations shrank to that of C1, about 1.5~ms, because \emph{KeyGen} no longer delays the first packet. H768 remained 0.66~ms slower than C1, the price of the additional \texttt{IKE\_INTERMEDIATE} exchange and its two IKE fragments.
 
@@ -185,16 +185,16 @@ So the expected effect ``Establishment: time and CPU'' holds for ML-KEM itself: 
     \end{tabular}
 \end{table}
 
-\subsubsection*{Responder load}
+\subsubsection{Responder load}
 \label{sec:results-responder-load}
 
 % Provenance: results/raw/m2/m2-20261219T083617Z/steps.jsonl and restarts.log;
 % campaign script at commit 6cb9459; medians over three rounds.
 We measured the responder load (scenario S7) on the LAN with six configurations, two builds and three rounds. Each raw step, without cookie protection, sent requests for 15~s at rates from 250 to 4000~requests per second. The cookie step, with the default protection, used 4000~requests per second. The campaign completed 252 steps.
 
-With cookie protection enabled, the responder answered a flood of 4000~requests per second from one address with cookie requests instead of key-exchange responses. In the median run, 59994 of the 60000 requests received a cookie, and the wire carried 0.4 key-exchange responses per second. The daemon kept at most three half-open IKE SAs, the per-address threshold set by \texttt{charon.cookie\_threshold\_ip}. The daemon used about 2~seconds of CPU per 15~seconds of flood and stayed at about 10~MiB of resident memory, in every configuration and both builds. The cookie exchange takes place before any ML-KEM computation.
+With cookie protection enabled, the responder answered a flood of 4000~requests per second from one address with cookie requests instead of key-exchange responses. In the median run, 59994 of the 60000 requests received a cookie, and the wire carried 0.4 key-exchange responses per second. The daemon kept at most three half-open IKE SAs, the per-address threshold set by \texttt{charon.cookie\_threshold\_ip}. The daemon used about 2~seconds of CPU over the step and stayed at about 10~MiB of resident memory, in every configuration and both builds. The cookie exchange takes place before any ML-KEM computation.
 
-Without cookie protection, the per-request cost of the stock build was visible at low rates. At 1000~requests per second, P768 used 26.6~seconds of responder CPU per 15~seconds of flood with the stock build against 14.0~seconds with the patched build. The difference of 12.6~seconds over 15000~requests is 0.84~milliseconds per request, the \emph{Encaps} cost of Section~\ref{sec:results-initial-xof}. Pure ML-KEM-1024 overloaded the stock build already at 1000~requests per second (898~responses per second and 32.3~seconds of CPU), while the patched build answered all 1000 with 15.3~seconds of CPU. The classical configurations C1 and C2 and the hybrids H768 and H768p used the same CPU in both builds, because their \texttt{IKE\_SA\_INIT} carries no ML-KEM.
+Without cookie protection, the per-request cost of the stock build was visible at low rates. At 1000~requests per second, P768 used a median of 26.6~seconds of responder CPU over the step with the stock build against 14.0~seconds with the patched build; the counter window covers about 17~s of wall time around the 15~s flood. The difference of 12.6~seconds over 15000~requests is 0.84~milliseconds per request; the isolated \emph{Encaps} of Section~\ref{sec:results-initial-xof} measures 0.74~ms, and the remainder is the daemon's per-request work around it. Pure ML-KEM-1024 overloaded the stock build already at 1000~requests per second (898~responses per second and 32.3~seconds of CPU over the same window), while the patched build answered all 1000 with 15.3~seconds of CPU. The classical configurations C1 and C2 and the hybrids H768 and H768p used the same CPU in both builds, because their \texttt{IKE\_SA\_INIT} carries no ML-KEM.
 
 Under sustained flood, the responder answered at most about 1.3 to 1.4~thousand requests per second with C1, C2, H768 and H768p, in both builds. With pure ML-KEM-1024 it answered at most 909~requests per second with the stock build, against 1279 with the patched build. Resident memory reached 300--513~MiB at saturation. After raw steps at 2000~requests per second and above, the daemon stopped answering the statistics command of its control interface in every configuration and build, and it had to be restarted. We recorded 108 such restarts. With cookie protection the daemon stayed responsive throughout, because the half-open SAs never exceeded the threshold.
 
@@ -213,8 +213,8 @@ With a key exchange, a rekey behaves like a small establishment, as we expected.
 
 No probe packet was lost during any of the 4200 rekeys. The longest gap between two received packets was 11~ms in the median rekey, the probe interval plus jitter. In 75 rekeys a gap exceeded 30~ms, at most 255~ms. None of these gaps overlapped the rekey itself. They fell up to half a second before or after it and come from the scheduling of the virtual machines on the host. On an unimpaired path, rekeying with ML-KEM therefore does not interrupt the protected traffic at a resolution of 10~ms. Whether this holds on the constrained links is the question of Section~\ref{sec:results-network}.
 
-The bytes add up over the lifetime of a tunnel. As an illustration, take a gateway that rekeys its Child SA with a key exchange once an hour. Over a year, these rekeys send and receive about 4.6~MB with C1 and 27~MB with H768. For a smart meter on an NB-IoT tariff with a small data volume, this difference can matter more than any time in this chapter (Section~\ref{sec:reco-iot}).
-% Hourly PFS rekey is an assumption for the illustration: 526 B x 8760 = 4.61 MB, 3123 B x 8760 = 27.4 MB.
+The bytes add up over the lifetime of a tunnel. As an illustration, take a gateway that rekeys its Child SA with a key exchange once an hour. Over a year, these rekeys send and receive about 6.4~MB with C1 and 29~MB with H768, including the deletion of the old SA (728 and 3325~B per rekey). For a smart meter on an NB-IoT tariff with a small data volume, this difference can matter more than any time in this chapter (Section~\ref{sec:reco-iot}).
+% Hourly PFS rekey is an assumption for the illustration: 728 B x 8760 = 6.38 MB, 3325 B x 8760 = 29.1 MB (wire bytes_total incl. the old-SA deletion, results/raw/s3).
 
 \begin{table}[!ht] \centering
     \footnotesize
@@ -243,7 +243,7 @@ The bytes add up over the lifetime of a tunnel. As an illustration, take a gatew
 % profile next to the nominal one (netem on pqc-wan adds about 5 ms per
 % direction, see the L0 report).
 
-\subsubsection*{Packet loss on the LTE-M profile}
+\subsubsection{Packet loss on the LTE-M profile}
 \label{sec:results-loss}
 % Provenance: results/raw/s1/campaign-ltem-20261214T220021Z.tsv (0 %, scripts 348e4c3),
 % campaign-ltem-loss1-20261215T091802Z.tsv and campaign-ltem-loss5-20261215T103559Z.tsv
@@ -284,7 +284,7 @@ The result confirms the expected effect ``Constrained links'' for loss: loss is 
     \label{fig:res-s1-ltem-loss}
 \end{figure}
 
-\subsubsection*{Path MTU and dropped IP fragments on the LTE-M profile}
+\subsubsection{Path MTU and dropped IP fragments on the LTE-M profile}
 \label{sec:results-mtu}
 % Provenance: results/raw/s1/campaign-ltem-mtu{1400,1280,1200,1100}-*.tsv and
 % campaign-ltem-fragdrop{,-mtu1400,-mtu1280,-mtu1200,-mtu1100}-*.tsv, 15/16 Dec
@@ -308,7 +308,7 @@ The result confirms the expected effect ``Constrained links'' for dropped fragme
 \begin{table}[!ht] \centering
     \footnotesize
     % Provenance: see the comment at the start of this subsection.
-    \caption{Initial establishment (scenario S1) on the LTE-M profile with a reduced path MTU, without loss. Size: IP datagram length of the \texttt{IKE\_SA\_INIT} request and response. Set-up: range of the median set-up time over the five MTU values with IP fragments passed, $N=30$ runs per MTU ($N=300$ at 1500~bytes). The last five columns give the established runs out of 30 when all IP fragments were dropped, at the given path MTU in bytes, with the default IKE fragment size of strongSwan.}
+    \caption{Initial establishment (scenario S1) on the LTE-M profile with a reduced path MTU, without loss. Size: IP datagram length of the \texttt{IKE\_SA\_INIT} request and response, without per-fragment IP headers. Set-up: range of the median set-up time over the five MTU values with IP fragments passed, $N=30$ runs per MTU ($N=300$ at 1500~bytes). The last five columns give the established runs out of 30 when all IP fragments were dropped, at the given path MTU in bytes, with the default IKE fragment size of strongSwan.}
     \label{tab:res-s1-ltem-mtu}
     \begin{tabular}{| l | r | r | r | r | r | r | r |} \hline
         & & & \multicolumn{5}{c|}{Fragments dropped} \\
@@ -316,14 +316,14 @@ The result confirms the expected effect ``Constrained links'' for dropped fragme
         C1    & 260 / 293   & 221.1--221.2 & 30 & 30 & 30 & 30 & 30 \\ \hline
         C2    & 292 / 325   & 221.7--221.8 & 30 & 30 & 30 & 30 & 30 \\ \hline
         P768  & 1412 / 1349 & 240.4--240.8 & 30 & 0  & 0  & 0  & 0  \\ \hline
-        P1024 & 1816 / 1849 & 248.8--249.1 & 0  & 0  & 0  & 0  & 0  \\ \hline
+        P1024 & 1796 / 1829 & 248.8--249.1 & 0  & 0  & 0  & 0  & 0  \\ \hline
         H768  & 276 / 309   & 344.3--345.0 & 30 & 30 & 30 & 0  & 0  \\ \hline
         H768p & 308 / 341   & 344.9--345.7 & 30 & 30 & 30 & 0  & 0  \\ \hline
         H1024 & 276 / 309   & 353.3--353.9 & 30 & 30 & 30 & 0  & 0  \\ \hline
     \end{tabular}
 \end{table}
 
-\subsubsection*{Rekeying on the LTE-M profile}
+\subsubsection{Rekeying on the LTE-M profile}
 \label{sec:results-rekey-ltem}
 We repeated the rekeying campaign of Section~\ref{sec:results-rekey} on the LTE-M profile without loss: the same seven configurations and four procedures, three interleaved batches of 50 rekeys per cell, 4200 rekeys in total. All of them were valid. Table~\ref{tab:res-rekey-ltem} lists the results.
 
@@ -350,7 +350,7 @@ No probe packet was lost in the 4200 rekeys. The longest gap between two receive
     \end{tabular}
 \end{table}
 
-\subsubsection*{Establishment and rekeying on the NB-IoT profiles}
+\subsubsection{Establishment and rekeying on the NB-IoT profiles}
 \label{sec:results-nbiot}
 We measured scenario~S1 on the two NB-IoT profiles for C2, P768 and H768p, the classical, pure and hybrid configurations on P-256 and ML-KEM-768. Each profile had three campaigns that differed only in the retransmission timer of strongSwan: 4~s, the default, then 8 and 16~s. Each campaign interleaved three batches per configuration, of 50 runs on CE0 and of 20 runs on CE2. All 1890 measured runs established. We also measured the four rekeying procedures S2 to S5 for C2 and H768p on CE0 with the default timer, in three batches of 25 rekeys per cell. All 600 rekeys were valid. Tables~\ref{tab:res-s1-nbiot} and~\ref{tab:res-rekey-nbiot} list the results. The NB-IoT profiles take their round trips from published medians (Section~\ref{sec:method-scenarios}). We measured them at 2.71~s for CE0 and 8.61~s for CE2.
 
