@@ -3,6 +3,7 @@
 # rekeying scenario S2-S5.
 # Run on the macOS host, with lab/ synced into the VMs (lab/lima/lab.sh sync).
 # Usage: [LOSS=<%>] [MTU=<bytes>] [AUTH=cert|psk] [BUILD=stock|fix] [PQC_RETRANSMIT_TIMEOUT|_BASE|_TRIES=<n>]
+#        [PQC_FRAGMENT_SIZE=<bytes>]
 #        lab/measure/batch.sh <config-id> [-s s1|s2|s3|s4|s5] [-n <runs>] [-w <warm-up runs>]
 #                             [-g <gap s>] [-d quiet|lab] [-p on|off] [-i <probe interval ms>]
 #                             [-S <settle s>] [-a cert|psk] [--dry-run] [<profile> ...]
@@ -44,6 +45,7 @@
 # Environment: LOSS (% per direction) and MTU (bytes) go to profiles/apply.sh on pqc-wan.
 # AUTH=psk (or -a psk) activates the PSK variant of the connection (use.sh --psk).
 # PQC_RETRANSMIT_TIMEOUT/_BASE/_TRIES go to use.sh on both peers (charon retransmission timers).
+# PQC_FRAGMENT_SIZE goes to use.sh on both peers (charon.fragment_size, in bytes).
 # SETUP_TIMEOUT (s, default 30) bounds one set-up, one rekey and one tear-down over VICI; the
 # probe receiver gives up 30 s after it. On nbiot-ce2 a hybrid set-up alone takes ~40 s, so
 # raise it there (e.g. 180).
@@ -104,6 +106,10 @@ case "$settle" in ''|*[!0-9.]*) die "-S must be a number (s)" ;; esac
 LOSS="${LOSS:-}" MTU="${MTU:-}"
 case "$LOSS" in *[!0-9.]*) die "LOSS must be a number (percent), got '$LOSS'" ;; esac
 case "$MTU" in *[!0-9]*) die "MTU must be an integer, got '$MTU'" ;; esac
+if [ -n "${PQC_FRAGMENT_SIZE:-}" ]; then
+    [[ "$PQC_FRAGMENT_SIZE" =~ ^[0-9]+$ ]] || die "PQC_FRAGMENT_SIZE must be an integer, got '$PQC_FRAGMENT_SIZE'"
+    [ "$PQC_FRAGMENT_SIZE" -gt 0 ] || die "PQC_FRAGMENT_SIZE must be positive, got '$PQC_FRAGMENT_SIZE'"
+fi
 # The VM shell does not inherit the host's environment: pass what is set inline, so that an
 # unset variable leaves apply.sh/use.sh on their own defaults.
 wan_env=""
@@ -114,6 +120,7 @@ for v in TIMEOUT BASE TRIES; do
     n="PQC_RETRANSMIT_$v"
     [ -z "${!n:-}" ] || peer_env="$peer_env$n=${!n} "
 done
+[ -z "${PQC_FRAGMENT_SIZE:-}" ] || peer_env="${peer_env}PQC_FRAGMENT_SIZE=$PQC_FRAGMENT_SIZE "
 use_opts=""
 [ "$scen" != s3 ] || use_opts="$use_opts --pfs"
 [ "$auth" != psk ] || use_opts="$use_opts --psk"
@@ -130,7 +137,7 @@ expect="$(ke_expect "$ke")"
 
 if [ "$dry" = 1 ]; then
     echo "dry run: scenario $scen, configuration $id ($ke, expects $expect), profile ${profiles[*]}, $runs runs + $warmup warm-up"
-    echo "  environment: ${wan_env:-LOSS/MTU not set (apply.sh defaults) }${peer_env:+; charon timers: $peer_env}; authentication $auth; build $build; daemon mode $daemon"
+    echo "  environment: ${wan_env:-LOSS/MTU not set (apply.sh defaults) }${peer_env:+; charon overrides: $peer_env}; authentication $auth; build $build; daemon mode $daemon"
     echo "per batch:"
     echo "  1. lab.sh clock; pqc-wan: ${wan_env}apply.sh ${profiles[*]}"
     echo "  2. both peers: [quiet drop-in] restart strongswan; ${peer_env}use.sh <role> $id${use_opts}"
@@ -201,7 +208,7 @@ charon-systemd {
 cleanup() {
     vm pqc-wan "systemctl stop pqc-capture-left pqc-capture-right 2>/dev/null || true"
     for role in resp ini; do
-        # Without PQC_RETRANSMIT_* use.sh removes the timer drop-in (and restarts charon if it was there).
+        # With overrides active, a call without them removes the timer/fragment drop-ins and restarts charon if needed.
         [ -z "$peer_env" ] || vm "pqc-$role" "$LAB_VM_DIR/swanctl/use.sh $role $id" >/dev/null 2>&1 || true
         [ "$build" = stock ] || vm "pqc-$role" "$LAB_VM_DIR/swanctl/daemon.sh stock" >/dev/null 2>&1 || true
         vm "pqc-$role" "rm -f /etc/strongswan.d/zzz-pqc-measure.conf && systemctl restart strongswan" || true
@@ -306,6 +313,7 @@ cat > "$out/batch.json" <<EOF
   "profiles": [$(printf '"%s",' "${profiles[@]}" | sed 's/,$//')],
   "loss_pct": ${LOSS:-0},
   "mtu": ${MTU:-1500},
+  "fragment_size": "${PQC_FRAGMENT_SIZE:-}",
   "auth": "$auth",
   "build": "$build",
   "charon": {"ini": "$charon_ini", "resp": "$charon_resp"},

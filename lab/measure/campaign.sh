@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # A measurement campaign of one scenario (S1 by default): several batches per configuration, interleaved.
 # Run on the macOS host with nothing else running (no other VMs, no builds, no checks).
-# Usage: [LOSS=<%>] [MTU=<bytes>] [AUTH=cert|psk] [BUILD=stock|fix] lab/measure/campaign.sh [-r <rounds>] [-n <runs>]
+# Usage: [LOSS=<%>] [MTU=<bytes>] [AUTH=cert|psk] [BUILD=stock|fix] [PQC_FRAGMENT_SIZE=<bytes>]
+#            lab/measure/campaign.sh [-r <rounds>] [-n <runs>]
 #            [-s s1|s2|s3|s4|s5] [-i <probe interval ms>] [-c "<id> <id> ..."] [<profile> ...]
 #   lab/measure/campaign.sh                        3 rounds x 8 configurations x 100 runs, LAN, S1
 #   lab/measure/campaign.sh -c "c1 p768 h768" ltem
@@ -11,8 +12,9 @@
 # them to profiles/apply.sh (see there). -s is passed to batch.sh as "-s <scenario>"
 # (only when it is not s1, the scenario batch.sh has always run). -i goes to batch.sh as the
 # ESP probe interval of the rekey scenarios (raise it on nbiot, or the probe fills the link).
-# SETUP_TIMEOUT and PQC_RETRANSMIT_* reach batch.sh through the environment; a retransmit
-# timeout is added to the name of the campaign list.
+# SETUP_TIMEOUT, PQC_RETRANSMIT_* and PQC_FRAGMENT_SIZE reach batch.sh through the environment;
+# a retransmit timeout or fragment size is added to the name of the campaign list.
+# PQC_FRAGMENT_SIZE is recorded in each batch.json as well (empty means the strongSwan default).
 # Each round runs every configuration once (one batch.sh call), in an order rotated by one
 # position per round, so that every configuration runs early, in the middle and late, and
 # slow drift of the host does not line up with a configuration.
@@ -41,7 +43,12 @@ LOSS="${LOSS:-0}" MTU="${MTU:-1500}"
 case "$scenario" in s1|s2|s3|s4|s5|s6) ;; *) die "scenario must be s1..s6, got '$scenario'" ;; esac
 case "$LOSS" in ''|*[!0-9.]*) die "LOSS must be a number (percent), got '$LOSS'" ;; esac
 case "$MTU" in ''|*[!0-9]*) die "MTU must be an integer, got '$MTU'" ;; esac
-export LOSS MTU
+PQC_FRAGMENT_SIZE="${PQC_FRAGMENT_SIZE:-}"
+if [ -n "$PQC_FRAGMENT_SIZE" ]; then
+    [[ "$PQC_FRAGMENT_SIZE" =~ ^[0-9]+$ ]] || die "PQC_FRAGMENT_SIZE must be an integer, got '$PQC_FRAGMENT_SIZE'"
+    [ "$PQC_FRAGMENT_SIZE" -gt 0 ] || die "PQC_FRAGMENT_SIZE must be positive, got '$PQC_FRAGMENT_SIZE'"
+fi
+export LOSS MTU PQC_FRAGMENT_SIZE
 sopt=(); case "$scenario" in s1|s6) ;; *) sopt=(-s "$scenario") ;; esac
 runner="$LAB/measure/batch.sh"; [ "$scenario" != s6 ] || runner="$LAB/measure/dataplane.sh"
 [ -z "$interval" ] || sopt+=(-i "$interval")
@@ -60,10 +67,11 @@ tag="$(IFS=-; echo "${profiles[*]}")"
 [ "$LOSS" = 0 ] || tag="$tag-loss$LOSS"
 [ "$MTU" = 1500 ] || tag="$tag-mtu$MTU"
 [ -z "${PQC_RETRANSMIT_TIMEOUT:-}" ] || tag="$tag-rt$PQC_RETRANSMIT_TIMEOUT"
+[ -z "$PQC_FRAGMENT_SIZE" ] || tag="$tag-frag$PQC_FRAGMENT_SIZE"
 list="$REPO/results/raw/$scenario/campaign-$tag-$stamp.tsv"
 mkdir -p "$(dirname "$list")"
 printf 'round\tposition\tconfig\tscenario\tloss\tmtu\tbatch\texit\n' > "$list"
-info "campaign: $rounds rounds x ${#ids[@]} configurations x $runs runs, profile ${profiles[*]}, scenario $scenario, loss $LOSS %, MTU $MTU, scripts $(git -C "$REPO" rev-parse --short HEAD)"
+info "campaign: $rounds rounds x ${#ids[@]} configurations x $runs runs, profile ${profiles[*]}, scenario $scenario, loss $LOSS %, MTU $MTU, fragment_size ${PQC_FRAGMENT_SIZE:-default}, scripts $(git -C "$REPO" rev-parse --short HEAD)"
 
 for ((r = 0; r < rounds; r++)); do
     for ((i = 0; i < ${#ids[@]}; i++)); do

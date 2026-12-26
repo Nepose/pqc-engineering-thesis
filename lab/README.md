@@ -32,10 +32,10 @@ The test bed runs on a single laptop. It has three Linux VMs (Lima, Ubuntu 24.04
 | [provision/build-strongswan.sh](provision/build-strongswan.sh) | Builds strongSwan from a pinned, checksummed tarball in `pqc-base` | L1 |
 | [provision/strongswan-lab.conf](provision/strongswan-lab.conf) | Lab-only daemon settings: file log with ms timestamps, `save-keys` | L1 |
 | [provision/setup-peer.sh](provision/setup-peer.sh), [provision/setup-wan.sh](provision/setup-wan.sh) | Addressing, routing, LAN namespaces, forwarding without offloads | L2 |
-| [swanctl/](swanctl/) | Configuration matrix (C1–C3, P512–P1024, H512–H1024, H1024m, H768p), connection template (`render.sh`/`use.sh` options `--pfs`, `--psk`; `PQC_RETRANSMIT_*` for the retransmission timers), lab PKI | L3–L4 |
+| [swanctl/](swanctl/) | Configuration matrix (C1–C3, P512–P1024, H512–H1024, H1024m, H768p), connection template (`render.sh`/`use.sh` options `--pfs`, `--psk`; `PQC_RETRANSMIT_*` for the retransmission timers and `PQC_FRAGMENT_SIZE` for IKE fragmentation), lab PKI | L3–L4 |
 | [profiles/](profiles/) | Network profiles on `pqc-wan` (LAN, LTE-M-like, NB-IoT CE0 and CE2 from ista 2019 / Matz 2020, `MTU=` bottleneck, fragment drop; `DRY_RUN=1` prints the commands) and the IoT device profile on `pqc-ini` | L0, L7 |
 | [checks/](checks/) | `link-check.sh` (L0 criteria), `build-check.sh` (L1 criteria), `tunnel-check.sh` (one configuration end to end, L3–L4), `rekey-check.sh` (one rekeying procedure S2–S5, L5), `ike-table.sh` (decodes a capture on `pqc-wan`, with the session keys if given), `profile-check.sh` (every network profile against its configured delay, rate, loss, MTU and fragment filter, L7) | L0–L7 |
-| [measure/](measure/) | Measurement client for scenarios S1–S5: `batch.sh` (host; one batch of one configuration; `-s s1..s5`, `-a cert|psk`, ESP probe during rekeys, `LOSS=`/`MTU=` forwarded to `apply.sh`), `campaign.sh` (rounds of batches in rotated order), `rekey_wire.py` (on `pqc-wan`; IKE messages per SA for rekeys), `peer.py` (on a peer; VICI set-up timing, charon CPU from the service cgroup, RSS), `pcap_stats.py` (on `pqc-wan`; per-exchange times, bytes, IKE and IP fragments per IKE SA, without keys), `join.py` (host; one record per run, validity, summary) | L6 |
+| [measure/](measure/) | Measurement client for scenarios S1–S5: `batch.sh` (host; one batch of one configuration; `-s s1..s5`, `-a cert|psk`, ESP probe during rekeys, `LOSS=`/`MTU=` forwarded to `apply.sh`, `PQC_FRAGMENT_SIZE=` recorded in `batch.json`), `campaign.sh` (rounds of batches in rotated order; fragment size in the list filename), `rekey_wire.py` (on `pqc-wan`; IKE messages per SA for rekeys), `peer.py` (on a peer; VICI set-up timing, charon CPU from the service cgroup, RSS), `pcap_stats.py` (on `pqc-wan`; per-exchange times, bytes, IKE and IP fragments per IKE SA, without keys), `join.py` (host; one record per run, validity, summary) | L6 |
 
 ## Build order
 
@@ -52,7 +52,10 @@ By hand, a configuration is activated with `sudo /opt/pqc-lab/swanctl/use.sh res
 | L4 hybrid and pure | `lab/checks/tunnel-check.sh h768`, then `p768`, `p1024` | the decoded capture shows IKE_INTERMEDIATE, the KE sizes, IKE fragments for the hybrid and IP fragments for P1024 |
 | L5 rekeying | `lab/checks/rekey-check.sh <id> s2` (Child SA rekey without KE), `s3` (with KE: `use.sh ... --pfs`), `s4` (IKE SA rekey), `s5` (reauthentication); for `c1`, `p768` and `h768` | every procedure visible in the decrypted pcap: S3 and S4 of a hybrid add one IKE_FOLLOWUP_KE per additional key exchange (RFC 9370 §2.2.4); a pure ML-KEM rekey stays in one IKE-fragmented CREATE_CHILD_SA |
 | L6 measurement client | `lab/lima/lab.sh sync`, then `lab/measure/batch.sh <id> [-s s1..s5] [-n 30] [<profile> ...]` | one record per run (S1) or per rekey (S2–S5) in `results/raw/<scenario>/<batch>/runs.jsonl`; the pcap totals equal those of `tunnel-check.sh` for the same configuration |
+
 | L7 network profiles | restart `pqc-wan` once after `lab.sh net` (idle polling, see Rules), then `lab/checks/profile-check.sh` | all checks PASS; the report in `results/l7/` holds the measured RTT, rate and loss of each profile for chapter 5 |
+
+`PQC_FRAGMENT_SIZE=<bytes>` sets `charon.fragment_size` on both peers for a batch or campaign through `zz-pqc-fragment.conf`. The value is recorded as `fragment_size` in `batch.json` and included in the campaign-list filename as `-frag<bytes>`; batch cleanup removes the drop-in, and calling `use.sh` without the variable restores the strongSwan default.
 
 ## Second implementation: Libreswan
 
